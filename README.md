@@ -40,4 +40,3 @@ npm run dev
 ```sh
 npm run build
 ```
->>>>>>> c25ba1c (added map)

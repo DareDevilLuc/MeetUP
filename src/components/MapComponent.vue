@@ -13,9 +13,18 @@ onMounted(() => {
     container: mapEl.value,
     style: 'mapbox://styles/mapbox/streets-v12',
     center: [123.89, 10.31], // [lng, lat]
-    zoom: 11,
+    zoom: 13,
   })
+
+  map.value.on('click', (e) => {
+      console.log(`Clicked at: ${e.lngLat.lng}, ${e.lngLat.lat}`);
+      const {lng, lat} = e.lngLat
+      const marker = new mapboxgl.Marker()
+      .setLngLat([lng, lat])
+      .addTo(map.value)
+  });
 })
+
 
 onBeforeUnmount(() => map.value?.remove())
 
@@ -26,5 +35,5 @@ onBeforeUnmount(() => map.value?.remove())
 </template>
 
 <style scoped>
-.map { width: 100%; height: 90vh; }
+.map { width: 100%; height: 90vh; border-radius: 25px;}
 </style>
