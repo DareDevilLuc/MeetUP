@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Locations from './components/Locations.vue';
 import MapComponent from './components/MapComponent.vue';
 
 </script>
@@ -7,7 +8,7 @@ import MapComponent from './components/MapComponent.vue';
   <div class="container-fluid min-vh-100 d-flex justify-content-center main-container">
     <div class="row w-100 align-items-center">
       <div class="col">
-        testing again
+        <Locations/>
       </div>
 
       <div class="col-5">
