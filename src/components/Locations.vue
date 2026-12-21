@@ -2,15 +2,24 @@
 import { MapboxSearchBox } from '@mapbox/search-js-web';
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import { onMounted, ref } from 'vue';
+import { onMounted, ref, watch } from 'vue';
+import { useMapStore } from '@/stores/mapStore';
 
-const searchEl = ref(null)
+const mapStore = useMapStore()
+
+
+const searchEl = ref<HTMLDivElement | null>(null)
 
 onMounted(() => {
   const searchBox = new MapboxSearchBox()
   searchBox.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
+  searchEl.value?.appendChild(searchBox)
+  searchBox.mapboxgl = mapboxgl
+  searchBox.marker = true
 
-  searchEl.value.appendChild(searchBox)
+  watch(() => mapStore.map,
+  (m) => {if (m) searchBox.bindMap(m)},
+  { immediate: true })
 })
 
 </script>
