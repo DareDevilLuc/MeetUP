@@ -13,7 +13,6 @@ onMounted(() => {
   mapStore.initMap(mapEl.value)
 })
 
-
 onBeforeUnmount(() => mapStore.destroyMap())
 
 </script>

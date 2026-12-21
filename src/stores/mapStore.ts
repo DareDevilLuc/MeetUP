@@ -1,6 +1,6 @@
 import { ref, computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
-import mapboxgl from 'mapbox-gl'
+import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
 export const useMapStore = defineStore('map', () => {
@@ -15,19 +15,6 @@ export const useMapStore = defineStore('map', () => {
       style: 'mapbox://styles/mapbox/streets-v12',
       center: [123.89, 10.31], // [lng, lat]
       zoom: 13,
-      doubleClickZoom: false
-    })
-
-    map.value.addInteraction('map-click',{
-      type: 'dblclick',
-      handler: (e) => {
-        console.log(`Clicked at: ${e.lngLat.lng}, ${e.lngLat.lat}`);
-        const {lng, lat} = e.lngLat
-        const randomColor = '#' + Math.floor(Math.random()*16777215).toString(16);
-        new mapboxgl.Marker({color : randomColor})
-        .setLngLat([lng, lat])
-        .addTo(map.value)
-      }
     })
   }
 
@@ -36,6 +23,12 @@ export const useMapStore = defineStore('map', () => {
     map.value = null
   }
 
+  function addLocation(lng: number, lat: number){
+    const marker = new Marker()
+    .setLngLat([ lng, lat ])
+    .addTo(map.value)
 
-  return { map, initMap, destroyMap}
+  }
+
+  return { map, initMap, destroyMap, addLocation}
 })
