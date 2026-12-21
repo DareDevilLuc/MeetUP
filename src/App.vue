@@ -7,7 +7,7 @@ import MapComponent from './components/MapComponent.vue';
   <div class="container-fluid min-vh-100 d-flex justify-content-center">
     <div class="row w-100 align-items-center">
       <div class="col">
-        test
+        testing again
       </div>
 
       <div class="col-5">
