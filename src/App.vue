@@ -1,0 +1,28 @@
+<script setup lang="ts">
+import MapComponent from './components/MapComponent.vue';
+
+</script>
+
+<template>
+  <div class="container-fluid min-vh-100 d-flex justify-content-center">
+    <div class="row w-100 align-items-center">
+      <div class="col">
+        test
+      </div>
+
+      <div class="col-5">
+        <MapComponent/>
+      </div>
+
+      <div class="col">
+        test
+
+      </div>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+
+</style>
+    
