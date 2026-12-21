@@ -3,10 +3,18 @@ import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 
+interface Location{
+  id: string,
+  lng: number,
+  lat: number,
+  marker: mapboxgl.Marker
+}
+
 export const useMapStore = defineStore('map', () => {
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
   const map = shallowRef<mapboxgl.Map | null>(null)
 
+  const locations = shallowRef<Location[]>([])
 
   function initMap(container : HTMLDivElement){
 
@@ -27,8 +35,13 @@ export const useMapStore = defineStore('map', () => {
     const marker = new Marker()
     .setLngLat([ lng, lat ])
     .addTo(map.value)
+    
+    const newId = crypto.randomUUID()
+    locations.value = [...locations.value, {id: newId, lng: lng, lat: lat, marker: marker}]
+
+    console.log(locations.value)
 
   }
 
-  return { map, initMap, destroyMap, addLocation}
+  return { map, initMap, destroyMap, addLocation, locations}
 })

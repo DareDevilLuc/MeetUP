@@ -8,8 +8,6 @@ import { useMapStore } from '@/stores/mapStore';
 const mapStore = useMapStore()
 const searchEl = ref<HTMLDivElement | null>(null)
 
-const locations = ref([])
-
 onMounted(() => {
   const searchBox = new MapboxSearchBox()
   searchBox.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
