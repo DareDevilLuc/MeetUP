@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location } from '@/types/Location.ts'
+import * as turf from '@turf/turf'
 
 
 let HIGHLIGHT_COLORS = [
@@ -10,13 +11,13 @@ let HIGHLIGHT_COLORS = [
   '#e6194b', // red
   '#f58231', // orange
   '#ffc800', // yellow
-  '#3cb44b', // green
   '#00a6a6', // teal
-  '#911eb4', // purple
   '#f032e6', // magenta
   '#9a6324', // brown
+  '#3cb44b' // green
 ]
 
+let INTERSECT_COLOR = '#ffffff' // white 
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
@@ -36,7 +37,6 @@ export const useMapStore = defineStore('map', () => {
 
     const data = await query.json()
     location.iso = data.features[0]
-
     drawIsos()
   }
 
@@ -46,7 +46,22 @@ export const useMapStore = defineStore('map', () => {
       if(l.iso) features.push(l.iso)
     }
 
+    console.log(locations)
+
     map.value?.getSource('iso').setData({type: 'FeatureCollection', features})
+    getIntersection()
+  }
+
+  function getIntersection(){
+    const features = locations.value.map(location => location.iso)
+
+    if(features.length < 2) return
+
+    const overlap = turf.intersect(turf.featureCollection(features))
+
+    if(!overlap) return
+
+    map.value?.getSource('intersectIso').setData(overlap)
   }
 
   function initMap(container: HTMLDivElement) {
@@ -67,6 +82,18 @@ export const useMapStore = defineStore('map', () => {
         }
       })
 
+      map.value?.addSource('intersectIso', {
+        type: 'geojson',
+        data: {
+          type: 'Feature',
+          properties: {},
+          geometry: {
+            type: 'Polygon',
+            coordinates: []
+          }
+        }
+      })
+
       map.value?.addLayer({
         id: 'isoLayer',
         type: 'fill',
@@ -74,9 +101,51 @@ export const useMapStore = defineStore('map', () => {
         layout: {},
         paint: {
           'fill-color': ['get', 'color'],
-          'fill-opacity': 0.5
+          'fill-opacity': 0.2
         }
       }, 'poi-label')
+
+      map.value?.addLayer({
+        id: 'intersectLayer',
+        type: 'fill',
+        source: 'intersectIso',
+        layout: {},
+        paint: {
+          'fill-color': INTERSECT_COLOR,
+          'fill-opacity': 0.5
+        }
+      })
+
+      map.value?.addLayer({
+        id: 'intersectOutlineLayer',
+        type: 'line',
+        source: 'intersectIso',
+        layout: {
+          'line-join': 'round',
+          'line-cap': 'round'
+        },
+        paint: {
+          'line-width': 5,
+          'line-opacity': 1,
+          'line-color': INTERSECT_COLOR 
+        }
+      })
+
+
+      // map.value?.addLayer({
+      //   id: 'isoOutlineLayer',
+      //   type: 'line',
+      //   source: 'iso',
+      //   layout: {
+      //     'line-join': 'round',
+      //     'line-cap': 'round'
+      //   },
+      //   paint: {
+      //     'line-width': 2.5,
+      //     'line-opacity': 0.5,
+      //     'line-color': ['get', 'color']
+      //   }
+      // })
 
     })
   }
@@ -108,7 +177,6 @@ export const useMapStore = defineStore('map', () => {
     changedLocation.travelbudget = minutes
 
     FetchIsos(changedLocation)
-
   }
 
   return { map, initMap, destroyMap, addLocation, locations, updateBudget}
