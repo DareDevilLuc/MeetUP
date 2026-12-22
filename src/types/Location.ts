@@ -1,3 +1,5 @@
+import type { Feature, Polygon } from 'geojson'
+
 export interface Location{
   id: number,
   address: string
@@ -5,4 +7,6 @@ export interface Location{
   lat: number,
   marker: mapboxgl.Marker
   color: string
+  travelbudget: number,
+  iso?: Feature<Polygon>
 }

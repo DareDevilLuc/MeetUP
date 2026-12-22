@@ -23,7 +23,6 @@ onMounted(() => {
   searchBox.addEventListener('retrieve', (event) => {
     const coords = event.detail.features[0]?.geometry.coordinates 
     const address = event.detail.features[0]?.properties.full_address
-    console.log(event.detail)
     const [lng, lat] = coords
     mapStore.addLocation(lng, lat, address)
   })

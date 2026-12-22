@@ -1,4 +1,4 @@
-import { ref, computed, shallowRef } from 'vue'
+import { shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
@@ -20,7 +20,6 @@ let HIGHLIGHT_COLORS = [
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
-let minutes = 10
 
 
 
@@ -30,19 +29,24 @@ export const useMapStore = defineStore('map', () => {
 
   const locations = shallowRef<Location[]>([])
 
-  async function FetchIsos() {
-    let features = []
-    for (const location of locations.value) {
-      const query = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`, {
+  async function FetchIsos(location: Location) {
+    const query = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${location.travelbudget}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`, {
         method: 'GET'
       })
 
-      const data = await query.json()
-      console.log(data)
-      features.push(...data.features)
-      map.value?.getSource('iso').setData({type: 'FeatureCollection', features})
+    const data = await query.json()
+    location.iso = data.features[0]
 
+    drawIsos()
+  }
+
+  function drawIsos(){
+    const features = []
+    for(const l of locations.value){
+      if(l.iso) features.push(l.iso)
     }
+
+    map.value?.getSource('iso').setData({type: 'FeatureCollection', features})
   }
 
   function initMap(container: HTMLDivElement) {
@@ -90,10 +94,22 @@ export const useMapStore = defineStore('map', () => {
 
     currId += 1
 
-    locations.value = [...locations.value, { id: currId, address: address, lng: lng, lat: lat, marker: marker, color: markerColor}]
+    let location = { id: currId, address: address, lng: lng, lat: lat, marker: marker, color: markerColor, travelbudget: 10}
 
-    FetchIsos()
+    locations.value = [...locations.value, location]
+
+    FetchIsos(location)
   }
 
-  return { map, initMap, destroyMap, addLocation, locations }
+  async function updateBudget(id:number, minutes: number){
+    const changedLocation: Location | undefined = locations.value.find((l) => l.id == id)
+    if(!changedLocation) return
+
+    changedLocation.travelbudget = minutes
+
+    FetchIsos(changedLocation)
+
+  }
+
+  return { map, initMap, destroyMap, addLocation, locations, updateBudget}
 })

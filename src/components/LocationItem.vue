@@ -1,13 +1,26 @@
 <script setup lang="ts">
 import type { Location } from '@/types/Location.ts'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
+import { useMapStore } from '@/stores/mapStore';
 
-defineProps<{
+const mapStore = useMapStore()
+
+const props = defineProps<{
   location: Location
 }>()
 
 const budget = ref()
 budget.value = 10
+
+let timer: ReturnType<typeof setTimeout> | undefined
+
+watch(budget, (minutes) => {
+  clearTimeout(timer)
+
+  timer = setTimeout(async () => {
+    await mapStore.updateBudget(props.location.id, minutes)  
+  }, 500)
+})
 
 </script>
 
