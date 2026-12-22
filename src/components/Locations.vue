@@ -55,6 +55,9 @@ onMounted(() => {
   height: 100%;
   border-radius: 25px;
   padding: 1.5rem;
+  border-style: solid;
+  border-width: 1px;
+  border-color: lightgray;
 }
 
 .locations-list{

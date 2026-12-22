@@ -5,16 +5,23 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location } from '@/types/Location.ts'
 
 
+let HIGHLIGHT_COLORS = [
+  '#4363d8', // blue
+  '#e6194b', // red
+  '#f58231', // orange
+  '#ffc800', // yellow
+  '#3cb44b', // green
+  '#00a6a6', // teal
+  '#911eb4', // purple
+  '#f032e6', // magenta
+  '#9a6324', // brown
+]
+
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
 let minutes = 10
 
-
-function getRandomHexColor() {
-  const randomInt = Math.floor(Math.random() * 16777216);
-  return `#${randomInt.toString(16).padStart(6, '0')}`;
-}
 
 
 export const useMapStore = defineStore('map', () => {
@@ -26,7 +33,7 @@ export const useMapStore = defineStore('map', () => {
   async function FetchIsos() {
     let features = []
     for (const location of locations.value) {
-      const query = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`, {
+      const query = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`, {
         method: 'GET'
       })
 
@@ -34,6 +41,7 @@ export const useMapStore = defineStore('map', () => {
       console.log(data)
       features.push(...data.features)
       map.value?.getSource('iso').setData({type: 'FeatureCollection', features})
+
     }
   }
 
@@ -61,10 +69,11 @@ export const useMapStore = defineStore('map', () => {
         source: 'iso',
         layout: {},
         paint: {
-          'fill-color': '#5a3fc0',
-          'fill-opacity': 0.3
+          'fill-color': ['get', 'color'],
+          'fill-opacity': 0.5
         }
       }, 'poi-label')
+
     })
   }
 
@@ -74,13 +83,14 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function addLocation(lng: number, lat: number, address: string) {
-    const marker = new Marker({ color: getRandomHexColor() })
+    const markerColor = HIGHLIGHT_COLORS[currId % HIGHLIGHT_COLORS.length] ?? '#4363d8'
+    const marker = new Marker({ color: markerColor })
       .setLngLat([lng, lat])
       .addTo(map.value)
 
     currId += 1
 
-    locations.value = [...locations.value, { id: currId, address: address, lng: lng, lat: lat, marker: marker }]
+    locations.value = [...locations.value, { id: currId, address: address, lng: lng, lat: lat, marker: marker, color: markerColor}]
 
     FetchIsos()
   }

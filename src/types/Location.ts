@@ -4,4 +4,5 @@ export interface Location{
   lng: number,
   lat: number,
   marker: mapboxgl.Marker
+  color: string
 }
