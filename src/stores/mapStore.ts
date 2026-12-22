@@ -2,14 +2,10 @@ import { ref, computed, shallowRef } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
+import type { Location } from '@/types/Location.ts'
 
-interface Location{
-  id: string,
-  address: string
-  lng: number,
-  lat: number,
-  marker: mapboxgl.Marker
-}
+
+let currId = 0
 
 export const useMapStore = defineStore('map', () => {
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
@@ -37,8 +33,9 @@ export const useMapStore = defineStore('map', () => {
     .setLngLat([ lng, lat ])
     .addTo(map.value)
     
-    const newId = crypto.randomUUID()
-    locations.value = [...locations.value, {id: newId, address: address, lng: lng, lat: lat, marker: marker}]
+    currId += 1
+    
+    locations.value = [...locations.value, {id: currId, address: address, lng: lng, lat: lat, marker: marker}]
 
     console.log(locations.value)
 
