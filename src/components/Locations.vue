@@ -36,7 +36,7 @@ onMounted(() => {
     <h1 class="head-title">LOCATIONS</h1>
     <div class="mt-3" ref="searchEl"/>
 
-    <div class="locations-list d-flex flex-column mt-3">
+    <div class="locations-list d-flex flex-column mt-2">
       <LocationItem v-for="location in mapStore.locations" :key="location.id" :location="location"/>
     </div>
   </div>
