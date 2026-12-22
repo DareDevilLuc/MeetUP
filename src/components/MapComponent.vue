@@ -22,5 +22,5 @@ onBeforeUnmount(() => mapStore.destroyMap())
 </template>
 
 <style scoped>
-.map { width: 100%; height: 90vh; border-radius: 25px;}
+.map { width: 100%; height: 100%; border-radius: 25px;}
 </style>

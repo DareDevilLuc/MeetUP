@@ -5,18 +5,20 @@ import MapComponent from './components/MapComponent.vue';
 </script>
 
 <template>
-  <div class="container-fluid min-vh-100 d-flex justify-content-center main-container">
-    <div class="row w-100 align-items-center">
-      <div class="col">
-        <Locations/>
-      </div>
+  <div class=" min-vh-100 main-container d-flex">
+    <div class="container-fluid d-flex align-items-center justify-content-center">
+      <div class="row main-row">
+        <div class="col ">
+          <Locations/>
+        </div>
 
-      <div class="col-5">
-        <MapComponent/>
-      </div>
+        <div class="col-7 ">
+          <MapComponent/>
+        </div>
 
-      <div class="col">
-        test
+        <div class="col ">
+          test
+        </div>
       </div>
     </div>
   </div>
@@ -25,7 +27,11 @@ import MapComponent from './components/MapComponent.vue';
 <style scoped>
 .main-container{
   background-color: #f5f5f5;
+}
 
+.main-row{
+  min-height: 90vh;
+  width: 90%;
 }
 
 </style>

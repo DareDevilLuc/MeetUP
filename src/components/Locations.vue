@@ -21,20 +21,29 @@ onMounted(() => {
 
   searchBox.addEventListener('retrieve', (event) => {
     const coords = event.detail.features[0]?.geometry.coordinates 
+    const address = event.detail.features[0]?.properties.full_address
+    console.log(event.detail)
     const [lng, lat] = coords
-    mapStore.addLocation(lng, lat)
+    mapStore.addLocation(lng, lat, address)
   })
 })
 
 </script>
 
 <template>
-
-  <div ref="searchEl"/>
+  <div class="locations-col">
+    <div ref="searchEl"/>
+  </div>
 
 </template>
 
 <style scoped>
+.locations-col{
+  background-color: #fbfbfb;
+  height: 100%;
+  border-radius: 25px;
+  padding: 1.5rem;
+}
 
 </style>
     

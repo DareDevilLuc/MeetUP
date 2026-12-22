@@ -5,6 +5,7 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 
 interface Location{
   id: string,
+  address: string
   lng: number,
   lat: number,
   marker: mapboxgl.Marker
@@ -31,13 +32,13 @@ export const useMapStore = defineStore('map', () => {
     map.value = null
   }
 
-  function addLocation(lng: number, lat: number){
+  function addLocation(lng: number, lat: number, address: string){
     const marker = new Marker()
     .setLngLat([ lng, lat ])
     .addTo(map.value)
     
     const newId = crypto.randomUUID()
-    locations.value = [...locations.value, {id: newId, lng: lng, lat: lat, marker: marker}]
+    locations.value = [...locations.value, {id: newId, address: address, lng: lng, lat: lat, marker: marker}]
 
     console.log(locations.value)
 
