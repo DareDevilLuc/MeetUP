@@ -8,7 +8,7 @@ import MapComponent from './components/MapComponent.vue';
   <div class=" min-vh-100 main-container d-flex">
     <div class="container-fluid d-flex align-items-center justify-content-center">
       <div class="row main-row">
-        <div class="col ">
+        <div class="col">
           <Locations/>
         </div>
 
@@ -32,6 +32,10 @@ import MapComponent from './components/MapComponent.vue';
 .main-row{
   min-height: 90vh;
   width: 90%;
+}
+
+.col{
+  min-width: 0;
 }
 
 </style>
