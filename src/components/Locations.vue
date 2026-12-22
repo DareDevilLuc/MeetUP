@@ -33,9 +33,10 @@ onMounted(() => {
 
 <template>
   <div class="locations-col">
-    <div ref="searchEl"/>
+    <h1 class="head-title">LOCATIONS</h1>
+    <div class="mt-3" ref="searchEl"/>
 
-    <div class="locations-list d-flex flex-column mt-5">
+    <div class="locations-list d-flex flex-column mt-3">
       <LocationItem v-for="location in mapStore.locations" :key="location.id" :location="location"/>
     </div>
   </div>
@@ -43,6 +44,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.head-title{
+  font-size: large;
+  opacity: 50%;
+}
+
+
 .locations-col{
   background-color: #fbfbfb;
   height: 100%;

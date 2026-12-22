@@ -7,6 +7,12 @@ import type { Location } from '@/types/Location.ts'
 
 let currId = 0
 
+function getRandomHexColor() {
+  const randomInt = Math.floor(Math.random() * 16777216);
+  return `#${randomInt.toString(16).padStart(6, '0')}`;
+}
+
+
 export const useMapStore = defineStore('map', () => {
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
   const map = shallowRef<mapboxgl.Map | null>(null)
@@ -29,7 +35,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function addLocation(lng: number, lat: number, address: string){
-    const marker = new Marker()
+    const marker = new Marker({color: getRandomHexColor()})
     .setLngLat([ lng, lat ])
     .addTo(map.value)
     
