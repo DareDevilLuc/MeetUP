@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { onMounted } from 'vue';
 import Locations from './components/Locations.vue';
 import MapComponent from './components/MapComponent.vue';
+
 
 </script>
 

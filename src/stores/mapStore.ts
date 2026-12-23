@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location } from '@/types/Location.ts'
+import type { Feature, FeatureCollection, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
 
 
@@ -17,7 +18,7 @@ let HIGHLIGHT_COLORS = [
   '#3cb44b' // green
 ]
 
-let INTERSECT_COLOR = '#ffffff' // white 
+let INTERSECT_COLOR = '#8B4000' // dark orange 
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
@@ -41,7 +42,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function drawIsos(){
-    const features = []
+    const features: Feature<Polygon>[] = []
     for(const l of locations.value){
       if(l.iso) features.push(l.iso)
     }
@@ -53,7 +54,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function getIntersection(){
-    const features = locations.value.map(location => location.iso)
+    const features: (Feature<Polygon> | undefined)[] = locations.value.map(location => location.iso)
 
     if(features.length < 2) return
 
@@ -62,6 +63,39 @@ export const useMapStore = defineStore('map', () => {
     if(!overlap) return
 
     map.value?.getSource('intersectIso').setData(overlap)
+
+    getPois(overlap)
+  }
+
+  const poiMarkers: mapboxgl.Marker[] = []
+  async function getPois(overlap : Feature<Polygon | MultiPolygon>){
+    poiMarkers.forEach(marker => marker.remove())
+    poiMarkers.length = 0
+    const res = await fetch('../../public/points_of_interest.geojson')
+    const pois = await res.json()
+
+    const features : Feature<Point>[]  = pois.features.filter((f : Feature): f is Feature<Point> => f.geometry.type === 'Point')
+
+    const filteredPois : FeatureCollection<Point | MultiPoint> = turf.pointsWithinPolygon(turf.featureCollection(features), overlap)
+
+    const meetupPois : Feature<Point | MultiPoint>[] = filteredPois.features.filter((f) =>  
+                                                   f.properties?.shop === 'mall' ||
+                                                   f.properties?.amenity === 'cafe');
+
+    meetupPois.forEach(poi => {
+      const el = document.createElement('div')
+      el.style.width = '16px'
+      el.style.height = '16px'
+      el.style.backgroundColor = 'purple'
+      el.style.borderRadius = '50%'
+      el.style.border = '2px solid white'
+
+      const marker = new mapboxgl.Marker({ element: el })
+        .setLngLat(poi.geometry.coordinates)
+        .addTo(map.value)
+
+      poiMarkers.push(marker)
+    })
   }
 
   function initMap(container: HTMLDivElement) {
