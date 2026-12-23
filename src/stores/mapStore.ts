@@ -68,6 +68,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   const poiMarkers: mapboxgl.Marker[] = []
+
   async function getPois(overlap : Feature<Polygon | MultiPolygon>){
     poiMarkers.forEach(marker => marker.remove())
     poiMarkers.length = 0
@@ -164,22 +165,6 @@ export const useMapStore = defineStore('map', () => {
           'line-color': INTERSECT_COLOR 
         }
       })
-
-
-      // map.value?.addLayer({
-      //   id: 'isoOutlineLayer',
-      //   type: 'line',
-      //   source: 'iso',
-      //   layout: {
-      //     'line-join': 'round',
-      //     'line-cap': 'round'
-      //   },
-      //   paint: {
-      //     'line-width': 2.5,
-      //     'line-opacity': 0.5,
-      //     'line-color': ['get', 'color']
-      //   }
-      // })
 
     })
   }
