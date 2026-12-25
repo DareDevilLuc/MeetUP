@@ -79,7 +79,7 @@ export const useMapStore = defineStore('map', () => {
     activePopup?.remove() // close current popup
 
     const container = document.createElement('div')
-    const vnode = createVNode(LocationDetails, { poi: properties })
+    const vnode = createVNode(LocationDetails, { poi: properties, lngLat: lngLat })
     render(vnode, container)
 
     activePopup = new mapboxgl.Popup({
