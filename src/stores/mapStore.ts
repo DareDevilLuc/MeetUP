@@ -6,7 +6,6 @@ import type { Location } from '@/types/Location.ts'
 import type { Feature, FeatureCollection, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
 
-
 let HIGHLIGHT_COLORS = [
   '#4363d8', // blue
   '#e6194b', // red
