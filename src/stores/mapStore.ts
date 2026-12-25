@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location, POIProperties } from '@/types/Location.ts'
-import type { Feature, FeatureCollection, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
 import { getRandomPOIColor } from '@/utils/rng'
 import LocationDetails from '@/components/LocationDetails.vue'
@@ -38,7 +38,7 @@ export const useMapStore = defineStore('map', () => {
       })
 
     const data = await query.json()
-    location.iso = data.features[0]
+    location.iso = data.features?.[0]
     drawIsos()
   }
 
@@ -50,25 +50,36 @@ export const useMapStore = defineStore('map', () => {
 
     console.log(locations)
 
-    map.value?.getSource('iso').setData({type: 'FeatureCollection', features})
+    map.value?.getSource<mapboxgl.GeoJSONSource>('iso')?.setData({type: 'FeatureCollection', features})
     getIntersection()
   }
 
   function getIntersection(){
-    const features: (Feature<Polygon> | undefined)[] = locations.value.map(location => location.iso)
+    const features = locations.value.flatMap(location => location.iso ?? [])
+    const overlap = features.length < 2 ? null : turf.intersect(turf.featureCollection(features))
 
-    if(features.length < 2) return
-
-    const overlap = turf.intersect(turf.featureCollection(features))
-
-    if(!overlap) return
-
-    map.value?.getSource('intersectIso').setData(overlap)
+    map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData(overlap ?? turf.featureCollection([]))
 
     getPois(overlap)
   }
 
   const poiMarkers: mapboxgl.Marker[] = []
+
+  let latestOverlap: Feature<Polygon | MultiPolygon> | null = null
+  let meetupPois: Promise<Feature<Point>[]> | undefined
+
+  // the file is large, so load it once and keep only malls and cafes
+  function loadMeetupPois() {
+    meetupPois ??= fetch('/points_of_interest.geojson')
+      .then((res) => res.json())
+      .then((pois: FeatureCollection) => pois.features.filter((f): f is Feature<Point> =>
+        f.geometry.type === 'Point' && (f.properties?.shop === 'mall' || f.properties?.amenity === 'cafe')))
+      .catch((error) => {
+        meetupPois = undefined // allow a retry
+        throw error
+      })
+    return meetupPois
+  }
 
   // for the popup when markers are clicked
   let activePopup: mapboxgl.Popup | null = null
@@ -98,21 +109,19 @@ export const useMapStore = defineStore('map', () => {
     })
   }
 
-  async function getPois(overlap : Feature<Polygon | MultiPolygon>){
+  async function getPois(overlap : Feature<Polygon | MultiPolygon> | null){
+    const currentMap = map.value
+    latestOverlap = overlap
     poiMarkers.forEach(marker => marker.remove())
     poiMarkers.length = 0
-    const res = await fetch('../../public/points_of_interest.geojson')
-    const pois = await res.json()
+    if (!overlap || !currentMap) return
 
-    const features : Feature<Point>[]  = pois.features.filter((f : Feature): f is Feature<Point> => f.geometry.type === 'Point')
+    const pois = await loadMeetupPois()
 
-    const filteredPois : FeatureCollection<Point | MultiPoint> = turf.pointsWithinPolygon(turf.featureCollection(features), overlap)
+    // the overlap or screen may have changed while loading
+    if (overlap !== latestOverlap || currentMap !== map.value) return
 
-    const meetupPois : Feature<Point | MultiPoint>[] = filteredPois.features.filter((f) =>  
-                                                   f.properties?.shop === 'mall' ||
-                                                   f.properties?.amenity === 'cafe');
-
-    meetupPois.forEach(poi => {
+    pois.filter((poi) => turf.booleanPointInPolygon(poi, overlap)).forEach(poi => {
       const el = document.createElement('div')
       el.className = 'poi-marker'
 
@@ -139,8 +148,8 @@ export const useMapStore = defineStore('map', () => {
       })
 
       const marker = new mapboxgl.Marker({ element: el })
-        .setLngLat(poi.geometry.coordinates)
-        .addTo(map.value)
+        .setLngLat(poi.geometry.coordinates as [number, number])
+        .addTo(currentMap)
 
       poiMarkers.push(marker)
     })
@@ -216,6 +225,14 @@ export const useMapStore = defineStore('map', () => {
     })
   }
 
+  // puts saved pins and areas on a newly created map
+  function drawLocations() {
+    const currentMap = map.value
+    if (!currentMap) return
+    locations.value.forEach((location) => location.marker.addTo(currentMap))
+    drawIsos()
+  }
+
   function destroyMap() {
     map.value?.remove()
     map.value = null
@@ -245,5 +262,5 @@ export const useMapStore = defineStore('map', () => {
     FetchIsos(changedLocation)
   }
 
-  return { map, initMap, destroyMap, addLocation, locations, updateBudget}
+  return { map, initMap, destroyMap, addLocation, drawLocations, locations, updateBudget}
 })
