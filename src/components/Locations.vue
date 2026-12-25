@@ -12,7 +12,7 @@ const searchEl = ref<HTMLDivElement | null>(null)
 onMounted(() => {
   const searchBox = new MapboxSearchBox()
   searchBox.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
-  searchEl.value?.appendChild(searchBox)
+  searchEl.value?.appendChild(searchBox as unknown as Node)
   searchBox.mapboxgl = mapboxgl
   searchBox.marker = false
 
@@ -25,10 +25,10 @@ onMounted(() => {
   { immediate: true })
 
   searchBox.addEventListener('retrieve', (event) => {
-    const coords = event.detail.features[0]?.geometry.coordinates 
-    const address = event.detail.features[0]?.properties.full_address
-    const [lng, lat] = coords
-    mapStore.addLocation(lng, lat, address)
+    const feature = event.detail.features[0]
+    if (!feature || !mapStore.map) return
+    const [lng, lat] = feature.geometry.coordinates as [number, number]
+    mapStore.addLocation(lng, lat, feature.properties.full_address)
   })
 })
 

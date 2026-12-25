@@ -239,6 +239,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function addLocation(lng: number, lat: number, address: string) {
+    if (!map.value) return
     const markerColor = HIGHLIGHT_COLORS[currId % HIGHLIGHT_COLORS.length] ?? '#4363d8'
     const marker = new Marker({ color: markerColor })
       .setLngLat([lng, lat])
