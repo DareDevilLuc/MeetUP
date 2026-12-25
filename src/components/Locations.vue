@@ -36,6 +36,7 @@ onMounted(() => {
 
 <template>
   <div ref="searchEl" />
+  <p v-if="mapStore.isoError" role="alert">{{ mapStore.isoError }}</p>
   <div class="d-flex flex-column flex-shrink-0 gap-3 my-3">
     <LocationItem v-for="location in mapStore.locations" :key="location.id" :location="location"/>
   </div>
