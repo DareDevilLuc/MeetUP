@@ -4,6 +4,7 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { onMounted, ref, watch } from 'vue';
 import { useMapStore } from '@/stores/mapStore';
+import LocationItem from './LocationItem.vue';
 
 const mapStore = useMapStore()
 const searchEl = ref<HTMLDivElement | null>(null)
@@ -16,7 +17,11 @@ onMounted(() => {
   searchBox.marker = false
 
   watch(() => mapStore.map,
-  (m) => {if (m) searchBox.bindMap(m)},
+  (m) => {
+    if (!m) return
+    searchBox.bindMap(m)
+    m.on('load', mapStore.drawLocations)
+  },
   { immediate: true })
 
   searchBox.addEventListener('retrieve', (event) => {
@@ -31,4 +36,7 @@ onMounted(() => {
 
 <template>
   <div ref="searchEl" />
+  <div class="d-flex flex-column flex-shrink-0 gap-3 my-3">
+    <LocationItem v-for="location in mapStore.locations" :key="location.id" :location="location"/>
+  </div>
 </template>
