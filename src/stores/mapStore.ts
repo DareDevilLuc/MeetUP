@@ -5,6 +5,7 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location } from '@/types/Location.ts'
 import type { Feature, FeatureCollection, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
+import { getRandomPOIColor } from '@/utils/rng'
 
 let HIGHLIGHT_COLORS = [
   '#4363d8', // blue
@@ -86,7 +87,7 @@ export const useMapStore = defineStore('map', () => {
       const el = document.createElement('div')
       el.style.width = '16px'
       el.style.height = '16px'
-      el.style.backgroundColor = 'purple'
+      el.style.backgroundColor = getRandomPOIColor()
       el.style.borderRadius = '50%'
       el.style.border = '2px solid white'
 
