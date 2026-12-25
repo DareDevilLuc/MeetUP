@@ -4,7 +4,6 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { onMounted, ref, watch } from 'vue';
 import { useMapStore } from '@/stores/mapStore';
-import LocationItem from './LocationItem.vue';
 
 const mapStore = useMapStore()
 const searchEl = ref<HTMLDivElement | null>(null)
@@ -31,38 +30,5 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="locations-col">
-    <h1 class="head-title">LOCATIONS</h1>
-    <div class="mt-3" ref="searchEl"/>
-
-    <div class="locations-list d-flex flex-column mt-2">
-      <LocationItem v-for="location in mapStore.locations" :key="location.id" :location="location"/>
-    </div>
-  </div>
-
+  <div ref="searchEl" />
 </template>
-
-<style scoped>
-.head-title{
-  font-size: large;
-  opacity: 50%;
-}
-
-
-.locations-col{
-  background-color: #fbfbfb;
-  height: 100%;
-  border-radius: 25px;
-  padding: 1.5rem;
-  border-style: solid;
-  border-width: 1px;
-  border-color: lightgray;
-  max-width: 100%;
-}
-
-.locations-list{
-  gap: 1rem;
-}
-
-</style>
-    
