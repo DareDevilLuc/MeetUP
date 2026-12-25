@@ -90,6 +90,7 @@ export const useMapStore = defineStore('map', () => {
       el.style.backgroundColor = getRandomPOIColor()
       el.style.borderRadius = '50%'
       el.style.border = '2px solid white'
+      el.style.cursor = 'pointer'
 
       const marker = new mapboxgl.Marker({ element: el })
         .setLngLat(poi.geometry.coordinates)
