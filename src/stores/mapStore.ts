@@ -93,8 +93,15 @@ export const useMapStore = defineStore('map', () => {
 
       el.appendChild(dot)
 
-      el.addEventListener('click', () => {
-        window.alert(poi.properties?.name)
+      el.addEventListener('click', (e: MouseEvent) => {
+        e.stopPropagation()
+
+        const [lng, lat] = poi.geometry.coordinates
+        map.value?.flyTo({
+          center: [lng, lat],
+          zoom: 20,
+          essential: true,
+        })
       })
 
       const marker = new mapboxgl.Marker({ element: el })

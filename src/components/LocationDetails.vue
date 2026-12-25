@@ -1,7 +1,7 @@
 <template>
     <!-- Name and other stuff area -->
-    <div >
-
+    <div class="max-w-6 d-flex p-3 bg-white">
+        <p>{{ props.name }}</p>
     </div>
 </template>
 
