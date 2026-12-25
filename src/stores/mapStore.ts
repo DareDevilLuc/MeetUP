@@ -1,11 +1,12 @@
-import { shallowRef } from 'vue'
+import { shallowRef, createVNode, render } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import type { Location } from '@/types/Location.ts'
+import type { Location, POIProperties } from '@/types/Location.ts'
 import type { Feature, FeatureCollection, MultiPoint, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
 import { getRandomPOIColor } from '@/utils/rng'
+import LocationDetails from '@/components/LocationDetails.vue'
 
 let HIGHLIGHT_COLORS = [
   '#4363d8', // blue
@@ -69,6 +70,34 @@ export const useMapStore = defineStore('map', () => {
 
   const poiMarkers: mapboxgl.Marker[] = []
 
+  // for the popup when markers are clicked
+  let activePopup: mapboxgl.Popup | null = null
+
+  function openPoiPopup(lngLat: [number, number], properties: POIProperties) {
+    if (!map.value) return
+
+    activePopup?.remove() // close current popup
+
+    const container = document.createElement('div')
+    const vnode = createVNode(LocationDetails, { poi: properties })
+    render(vnode, container)
+
+    activePopup = new mapboxgl.Popup({
+      offset: 20,
+      anchor: 'bottom',
+      closeButton: true,
+      closeOnClick: true,
+    })
+      .setLngLat(lngLat)
+      .setDOMContent(container)
+      .addTo(map.value)
+
+    activePopup.on('close', () => {
+      render(null, container)
+      activePopup = null
+    })
+  }
+
   async function getPois(overlap : Feature<Polygon | MultiPolygon>){
     poiMarkers.forEach(marker => marker.remove())
     poiMarkers.length = 0
@@ -93,15 +122,20 @@ export const useMapStore = defineStore('map', () => {
 
       el.appendChild(dot)
 
+      // when the popup is clicked, itll zoom in on the marker and add the popup thing
       el.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation()
 
         const [lng, lat] = poi.geometry.coordinates
         map.value?.flyTo({
-          center: [lng, lat],
+          center: [lng as number, lat as number],
           zoom: 20,
           essential: true,
         })
+
+        if (poi.properties) {
+          openPoiPopup([lng as number, lat as number], poi.properties as POIProperties);
+        }
       })
 
       const marker = new mapboxgl.Marker({ element: el })
