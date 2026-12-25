@@ -85,12 +85,17 @@ export const useMapStore = defineStore('map', () => {
 
     meetupPois.forEach(poi => {
       const el = document.createElement('div')
-      el.style.width = '16px'
-      el.style.height = '16px'
-      el.style.backgroundColor = getRandomPOIColor()
-      el.style.borderRadius = '50%'
-      el.style.border = '2px solid white'
-      el.style.cursor = 'pointer'
+      el.className = 'poi-marker'
+
+      const dot = document.createElement('div')
+      dot.className = 'poi-marker-dot'
+      dot.style.backgroundColor = getRandomPOIColor()
+
+      el.appendChild(dot)
+
+      el.addEventListener('click', () => {
+        window.alert(poi.properties?.name)
+      })
 
       const marker = new mapboxgl.Marker({ element: el })
         .setLngLat(poi.geometry.coordinates)
