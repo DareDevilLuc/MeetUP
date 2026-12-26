@@ -22,7 +22,7 @@ onBeforeUnmount(() => mapStore.destroyMap())
     <div v-if="hasToken" ref="mapEl" class="map" />
 
     <Transition name="slide-fade">
-      <div class="d-flex flex-column map-overlay justify-content-start">
+      <div v-if="mapStore.poisList.length != 0" class="d-flex flex-column map-overlay justify-content-start">
         POSSIBLE LOCATIONS TO MEET
 
         <div class="d-flex flex-column gap-1 overflow-y-auto mt-3">
