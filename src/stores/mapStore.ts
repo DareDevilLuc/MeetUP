@@ -1,4 +1,4 @@
-import { shallowRef, createVNode, render } from 'vue'
+import { ref, shallowRef, createVNode, render } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
@@ -32,13 +32,25 @@ export const useMapStore = defineStore('map', () => {
 
   const locations = shallowRef<Location[]>([])
 
-  async function FetchIsos(location: Location) {
-    const query = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${location.travelbudget}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`, {
-        method: 'GET'
-      })
+  const isoError = ref('')
 
-    const data = await query.json()
-    location.iso = data.features?.[0]
+  async function FetchIsos(location: Location) {
+    const minutes = location.travelbudget
+    let iso: Location['iso']
+    let message = ''
+
+    try {
+      const res = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`)
+      if (!res.ok) throw new Error(`Isochrone failed: ${res.status}`)
+      iso = (await res.json()).features?.[0]
+    } catch (error) {
+      console.error(error)
+      message = `Couldn't load the travel area for ${location.address}. Change the budget to retry.`
+    }
+
+    if (location.travelbudget !== minutes) return
+    location.iso = iso
+    if (message || locations.value.every((l) => l.iso)) isoError.value = message
     drawIsos()
   }
 
@@ -56,7 +68,9 @@ export const useMapStore = defineStore('map', () => {
 
   function getIntersection(){
     const features = locations.value.flatMap(location => location.iso ?? [])
-    const overlap = features.length < 2 ? null : turf.intersect(turf.featureCollection(features))
+    const overlap = features.length < 2 || features.length < locations.value.length
+      ? null
+      : turf.intersect(turf.featureCollection(features))
 
     map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData(overlap ?? turf.featureCollection([]))
 
@@ -239,6 +253,7 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function addLocation(lng: number, lat: number, address: string) {
+    if (!map.value) return
     const markerColor = HIGHLIGHT_COLORS[currId % HIGHLIGHT_COLORS.length] ?? '#4363d8'
     const marker = new Marker({ color: markerColor })
       .setLngLat([lng, lat])
@@ -262,5 +277,5 @@ export const useMapStore = defineStore('map', () => {
     FetchIsos(changedLocation)
   }
 
-  return { map, initMap, destroyMap, addLocation, drawLocations, locations, updateBudget}
+  return { map, initMap, destroyMap, addLocation, drawLocations, locations, updateBudget, isoError }
 })

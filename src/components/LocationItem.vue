@@ -15,6 +15,7 @@ let timer: ReturnType<typeof setTimeout> | undefined
 
 watch(budget, (minutes) => {
   clearTimeout(timer)
+  if (!minutes) return
 
   timer = setTimeout(async () => {
     await mapStore.updateBudget(props.location.id, minutes)  
