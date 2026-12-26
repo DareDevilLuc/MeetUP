@@ -3,7 +3,7 @@ import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Location, POIProperties } from '@/types/Location.ts'
-import type { Feature, FeatureCollection, MultiPolygon, Point, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
 import { getRandomPOIColor } from '@/utils/rng'
 import LocationDetails from '@/components/LocationDetails.vue'
@@ -24,8 +24,6 @@ let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
 
-
-
 export const useMapStore = defineStore('map', () => {
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
   const map = shallowRef<mapboxgl.Map | null>(null)
@@ -40,7 +38,7 @@ export const useMapStore = defineStore('map', () => {
     let message = ''
 
     try {
-      const res = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`)
+      const res = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${mapboxgl.accessToken}`)
       if (!res.ok) throw new Error(`Isochrone failed: ${res.status}`)
       iso = (await res.json()).features?.[0]
     } catch (error) {
@@ -121,6 +119,8 @@ export const useMapStore = defineStore('map', () => {
     })
   }
 
+  let poisList = ref<Feature<Point>[]>([])
+
   async function getPois(overlap : Feature<Polygon | MultiPolygon> | null){
     const currentMap = map.value
     latestOverlap = overlap
@@ -133,7 +133,11 @@ export const useMapStore = defineStore('map', () => {
     // the overlap or screen may have changed while loading
     if (overlap !== latestOverlap || currentMap !== map.value) return
 
-    pois.filter((poi) => turf.booleanPointInPolygon(poi, overlap)).forEach(poi => {
+      let newPois = pois.filter((poi) => turf.booleanPointInPolygon(poi, overlap))
+
+      poisList.value = newPois
+
+      poisList.value.forEach(poi => {
       const el = document.createElement('div')
       el.className = 'poi-marker'
 
@@ -164,7 +168,9 @@ export const useMapStore = defineStore('map', () => {
         .addTo(currentMap)
 
       poiMarkers.push(marker)
+
     })
+
   }
 
   function initMap(container: HTMLDivElement) {
@@ -293,8 +299,10 @@ export const useMapStore = defineStore('map', () => {
       })
       poiMarkers.forEach((marker) => marker.remove())
       poiMarkers.length = 0
+      poisList.value = []
+      poisList.value.length = 0
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError }
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, poisList }
 })

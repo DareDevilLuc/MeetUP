@@ -2,6 +2,7 @@
 import {  onBeforeUnmount, onMounted, ref } from 'vue'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { useMapStore } from '@/stores/mapStore'
+import POIItem from './POIItem.vue'
 
 const mapStore = useMapStore()
 const hasToken = Boolean(import.meta.env.VITE_MAPBOX_TOKEN)
@@ -12,18 +13,47 @@ onMounted(() => {
   mapStore.initMap(mapEl.value)
 })
 
+
 onBeforeUnmount(() => mapStore.destroyMap())
 </script>
 
 <template>
   <div class="map-wrap">
     <div v-if="hasToken" ref="mapEl" class="map" />
+
+    <Transition name="slide-fade">
+      <div class="d-flex flex-column map-overlay justify-content-start">
+        POSSIBLE LOCATIONS TO MEET
+
+        <div class="d-flex flex-column gap-1 overflow-y-auto mt-3">
+          <POIItem v-for="(poi, index) in mapStore.poisList" :key="index" :poi="poi"/>
+        </div>
+
+      </div>
+    </Transition>
+
   </div>
 </template>
 
 <style scoped>
+.slide-fade-enter-active {
+  transition: all 0.3s ease-out;
+}
+
+.slide-fade-leave-active {
+  transition: all 0.8s cubic-bezier(1, 0.5, 0.8, 1);
+}
+
+.slide-fade-enter-from,
+.slide-fade-leave-to {
+  transform: translateX(20px);
+  opacity: 0;
+}
+
+
 .map-wrap {
   display: grid;
+  position: relative;
   flex: 1;
   place-items: center;
   min-width: 0;
@@ -34,6 +64,23 @@ onBeforeUnmount(() => mapStore.destroyMap())
 .map {
   width: 100%;
   height: 100%;
+}
+
+
+.map-overlay {
+  display: flex;
+  justify-content: center;
+  background-color: #f6f7f4;
+  border-style: solid;
+  border-width: 1px;
+  position: absolute;
+  top: 100px;
+  right: 25px;
+  width: 25%;
+  height: 70%;
+  z-index: 10;
+  padding: 1rem;
+  border-radius: 25px;
 }
 
 </style>
