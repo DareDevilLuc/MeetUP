@@ -12,6 +12,7 @@
     "format": "prettier --write --experimental-cli src/"
   },
   "dependencies": {
+    "@lucide/vue": "^1.96.0",
     "@mapbox/search-js-web": "^1.6.0",
     "@turf/turf": "^7.5.1",
     "bootstrap": "^5.3.9",

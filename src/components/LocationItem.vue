@@ -24,6 +24,7 @@ watch(budget, (minutes) => {
 })
 
 const changeableName = ref(props.name);
+import { X } from '@lucide/vue';
 </script>
 
 <template>
@@ -42,7 +43,7 @@ const changeableName = ref(props.name);
         aria-label="Remove location"
         @click="mapStore.removeLocation(location.id)"
       >
-        X
+        <X />
       </button>
     </div>
     <div class="location-address">
