@@ -17,32 +17,8 @@ async function copyLink() {
 <template>
   <main class="split">
     <section class="split-panel">
-      <h1>{{ groupName }}</h1>
-      <p class="muted status">
-        {{ ready.length }} of {{ friends.length }} friends have shared a location
-      </p>
-
-      <div class="invite">
-        {{ inviteLink }}
-        <button class="link-btn" @click="copyLink">{{ copied ? 'Copied' : 'Copy link' }}</button>
-      </div>
-
-      <div v-for="(friend, i) in friends" :key="friend.name" class="card-box friend">
-        <UserAvatar :label="friend.name.charAt(0)" :color="friend.color" :size="44" />
-        <div>
-          <h2>{{ friend.name }}{{ i === 0 ? ' (you)' : '' }}</h2>
-          <p class="muted detail">
-            {{ friend.area ? `${friend.area} · ${friend.mode}` : 'Waiting for location…' }}
-          </p>
-        </div>
-        <span class="state" :class="{ waiting: !friend.area }">
-          {{ friend.area ? 'Ready' : 'Remind' }}
-        </span>
-      </div>
-
-      <p class="muted hint">Can't share GPS? Type an address or drop a pin.</p>
       <Locations />
-      <RouterLink to="/preferences" class="primary-btn next">Next: set preferences</RouterLink>
+      <RouterLink to="/preferences" class="primary-btn next">Next: choose location</RouterLink>
     </section>
 
     <MapComponent :friends="ready" />
