@@ -32,7 +32,7 @@ function goToPOI(e: MouseEvent) {
         {{ properties.name }}
       </div>
 
-      <div>
+      <div class="amenity-sub">
         {{ properties.amenity }}
       </div>
 
@@ -46,6 +46,10 @@ function goToPOI(e: MouseEvent) {
   border-radius: 16px;
   border: 1px solid gray;
   box-sizing: border-box;
+}
+
+.amenity-sub{
+  color: dimgray;
 }
 
 .main-name {
