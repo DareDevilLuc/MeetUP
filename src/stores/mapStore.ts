@@ -152,7 +152,7 @@ export const useMapStore = defineStore('map', () => {
         const [lng, lat] = poi.geometry.coordinates
         map.value?.flyTo({
           center: [lng as number, lat as number],
-          zoom: 20,
+          zoom: 15,
           essential: true,
         })
 
@@ -277,5 +277,26 @@ export const useMapStore = defineStore('map', () => {
     FetchIsos(changedLocation)
   }
 
-  return { map, initMap, destroyMap, addLocation, drawLocations, locations, updateBudget, isoError }
+  function removeLocation(id: number) {
+    const target = locations.value.find((l) => l.id === id)
+    if (!target) return
+
+    target.marker.remove()
+
+    locations.value = locations.value.filter((l) => l.id !== id)
+
+    drawIsos()
+
+    if (locations.value.length < 2) {
+      map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Polygon', coordinates: [] }
+      })
+      poiMarkers.forEach((marker) => marker.remove())
+      poiMarkers.length = 0
+    }
+  }
+
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError }
 })

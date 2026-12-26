@@ -62,8 +62,8 @@ onMounted(() => {
   const map = mapStore.map
   if (!map) return
 
-  addMarkers(map, props.friends, friendEls.value)
-  addMarkers(map, props.spots, spotEls.value)
+  // addMarkers(map, props.friends, friendEls.value)
+  // addMarkers(map, props.spots, spotEls.value)
 
   const places = [...props.friends, ...props.spots].map((p) => p.position)
   const [west, south, east, north] = turf.bbox(turf.points(places))
