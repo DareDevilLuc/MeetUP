@@ -68,9 +68,7 @@ export const useMapStore = defineStore('map', () => {
 
   function getIntersection(){
     const features = locations.value.flatMap(location => location.iso ?? [])
-    const overlap = features.length < 2 || features.length < locations.value.length
-      ? null
-      : turf.intersect(turf.featureCollection(features))
+    const overlap = features.length < 2 || features.length < locations.value.length ? null : turf.intersect(turf.featureCollection(features))
 
     map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData(overlap ?? turf.featureCollection([]))
 

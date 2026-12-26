@@ -1,3 +1,17 @@
+<script setup lang="ts">
+import type { POIProperties } from '@/types/Location';
+
+const props = defineProps<{ 
+  poi: POIProperties, lngLat: [number, number] 
+}>()
+
+const locationQuery = props.poi.name
+  ? [props.poi.name, props.poi.addr_full, props.poi.adm3_name].filter(Boolean).join(', ')
+  : `${props.lngLat[1]},${props.lngLat[0]}`
+
+const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationQuery)}`
+</script>
+
 <template>
     <!-- Name and other stuff area -->
     <div class="location-details">
@@ -12,14 +26,3 @@
     </div>
 </template>
 
-<script setup lang="ts">
-import type { POIProperties } from '@/types/Location';
-
-const props = defineProps<{ poi: POIProperties, lngLat: [number, number] }>()
-
-const locationQuery = props.poi.name
-  ? [props.poi.name, props.poi.addr_full, props.poi.adm3_name].filter(Boolean).join(', ')
-  : `${props.lngLat[1]},${props.lngLat[0]}`
-
-const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationQuery)}`
-</script>

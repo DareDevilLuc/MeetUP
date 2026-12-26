@@ -1,27 +1,18 @@
 <script setup lang="ts">
-import { ref } from 'vue'
 import Locations from '@/components/Locations.vue'
 import MapComponent from '@/components/MapComponent.vue'
-import UserAvatar from '@/components/UserAvatar.vue'
-import { friends, groupName, inviteLink } from '@/data/sampleMeetup'
 
-const ready = friends.filter((f) => f.area)
-const copied = ref(false)
 
-async function copyLink() {
-  await navigator.clipboard.writeText(inviteLink)
-  copied.value = true
-}
 </script>
 
 <template>
   <main class="split">
     <section class="split-panel">
       <Locations />
-      <RouterLink to="/preferences" class="primary-btn next">Next: choose location</RouterLink>
+
     </section>
 
-    <MapComponent :friends="ready" />
+    <MapComponent  />
   </main>
 </template>
 

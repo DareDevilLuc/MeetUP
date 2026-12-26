@@ -25,6 +25,7 @@ watch(budget, (minutes) => {
 
 const changeableName = ref(props.name);
 import { X } from '@lucide/vue';
+
 </script>
 
 <template>

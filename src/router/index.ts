@@ -6,9 +6,6 @@ const router = createRouter({
   routes: [
     { path: '/', component: HomeView },
     { path: '/lobby', component: () => import('@/views/LobbyView.vue') },
-    { path: '/preferences', component: () => import('@/views/PreferencesView.vue') },
-    { path: '/results', component: () => import('@/views/ResultsView.vue') },
-    { path: '/confirmed', component: () => import('@/views/ConfirmedView.vue') },
   ],
 })
 
