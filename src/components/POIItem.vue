@@ -1,48 +1,27 @@
 <script setup lang="ts">
-import type { POIProperties } from '@/types/Location';
+import { computed } from 'vue'
+import type { POIProperties } from '@/types/Location'
 import type { Feature, Point } from 'geojson'
-import { useMapStore } from '@/stores/mapStore';
+import { useMapStore } from '@/stores/mapStore'
 
 const mapStore = useMapStore()
 
-
 const props = defineProps<{
-  poi: Feature<Point> 
+  poi: Feature<Point>
   maxTime: number
 }>()
 
-let properties: POIProperties = props.poi.properties as POIProperties
-
-function goToPOI(e: MouseEvent) {
-  e.stopPropagation()
-
-  const [lng, lat] = props.poi.geometry.coordinates
-  mapStore.map?.flyTo({
-    center: [lng as number, lat as number],
-    zoom: 15,
-    essential: true,
-  })
-
-  mapStore.openPoiPopup([lng as number, lat as number], properties)
-
-}
-
+const properties = computed(() => props.poi.properties as POIProperties)
+const category = computed(() => (properties.value.shop === 'mall' ? 'Mall' : 'Cafe'))
 </script>
 
 <template>
-  <div class="poi-item p-2" @click="goToPOI">
-    <div class="d-flex flex-column align-items-start ">
-
-      <div class="main-name">
-        {{ properties.name }}
-      </div>
-
-      <div class="amenity-sub">
-        {{ properties.amenity }}
-      </div>
-
+  <div class="poi-item p-2" @click="mapStore.focusPoi(poi)">
+    <div class="d-flex flex-column align-items-start">
+      <div class="main-name">{{ properties.name ?? 'Unnamed location' }}</div>
+      <div class="amenity-sub">{{ category }}</div>
       <div class="travel-time">
-        {{ Math.ceil(props.maxTime / 60) }} min maximum travel time
+        {{ Math.max(1, Math.round(maxTime / 60)) }} min maximum travel time
       </div>
     </div>
   </div>
