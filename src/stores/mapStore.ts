@@ -21,7 +21,6 @@ let HIGHLIGHT_COLORS = [
 ]
 
 let INTERSECT_COLOR = '#0f766e' // teal
-let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 const MAX_MINUTES = 60
 
@@ -449,18 +448,21 @@ async function rankPois(batch: Feature<Point>[]) {
 
   function addLocation(lng: number, lat: number, address: string) {
     if (!map.value) return
-    const markerColor = HIGHLIGHT_COLORS[currId % HIGHLIGHT_COLORS.length] ?? '#4363d8'
+
+    // the lowest number nobody is using, so a deleted friend's number is free again
+    let id = 1
+    while (locations.value.some((l) => l.id === id)) id++
+
+    const markerColor = HIGHLIGHT_COLORS[(id - 1) % HIGHLIGHT_COLORS.length] ?? '#4363d8'
     const marker = new Marker({ color: markerColor })
       .setLngLat([lng, lat])
       .addTo(map.value)
 
-    currId += 1
-
-    const location: Location = { id: currId, name: `Friend ${currId}`, address, lng, lat, marker, color: markerColor, travelbudget: 15 }
+    const location: Location = { id, name: `Friend ${id}`, address, lng, lat, marker, color: markerColor, travelbudget: 15 }
 
     locations.value = [...locations.value, location]
 
-    FetchIsos(location.id)
+    FetchIsos(id)
   }
   
   function renameLocation(id: number, name: string) {
@@ -494,7 +496,6 @@ async function rankPois(batch: Feature<Point>[]) {
     target.marker.remove()
 
     locations.value = locations.value.filter((l) => l.id !== id)
-    currId -= 1
 
     drawIsos()
 
