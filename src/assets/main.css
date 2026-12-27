@@ -143,3 +143,25 @@ h2 {
     transform: rotate(360deg);
   }
 }
+
+/* POI popup */
+.poi-popup .mapboxgl-popup-content {
+  padding: 14px 16px;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgb(20 32 29 / 30%);
+}
+
+.poi-popup .mapboxgl-popup-close-button {
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.poi-popup .mapboxgl-popup-close-button:hover {
+  background: none;
+  color: var(--ink);
+}
