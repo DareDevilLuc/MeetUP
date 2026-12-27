@@ -1,4 +1,4 @@
-import { computed, ref, shallowRef, createVNode, render } from 'vue'
+import { computed, nextTick, ref, shallowRef, createVNode, render } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
@@ -6,8 +6,8 @@ import type { Location, POIProperties } from '@/types/Location.ts'
 import type { RankedPOI } from '@/types/RankedPOI'
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
-import { getRandomPOIColor } from '@/utils/rng'
 import LocationDetails from '@/components/LocationDetails.vue'
+import { categoryIcons, getCategory, type CategoryFilter } from '@/utils/poi'
 
 let HIGHLIGHT_COLORS = [
   '#4363d8', // blue
@@ -20,7 +20,7 @@ let HIGHLIGHT_COLORS = [
   '#3cb44b' // green
 ]
 
-let INTERSECT_COLOR = '#8B4000' // dark orange 
+let INTERSECT_COLOR = '#0f766e' // teal
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
 let profile = 'driving'
@@ -59,8 +59,6 @@ export const useMapStore = defineStore('map', () => {
       if(l.iso) features.push(l.iso)
     }
 
-    console.log(locations)
-
     map.value?.getSource<mapboxgl.GeoJSONSource>('iso')?.setData({type: 'FeatureCollection', features})
     getIntersection()
   }
@@ -72,6 +70,17 @@ export const useMapStore = defineStore('map', () => {
     map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData(overlap ?? turf.featureCollection([]))
 
     getPois(overlap)
+    fitAreas(features)
+  }
+
+  // zooms the map so every travel area is visible
+  async function fitAreas(areas: Feature<Polygon>[]) {
+    await nextTick() 
+    if (!map.value || !areas.length) return
+
+    const [west, south, east, north] = turf.bbox(turf.featureCollection(areas))
+    map.value.resize()
+    map.value.fitBounds([west, south, east, north], { padding: 40 })
   }
 
   const poiMarkers: mapboxgl.Marker[] = []
@@ -116,9 +125,14 @@ export const useMapStore = defineStore('map', () => {
       .setDOMContent(container)
       .addTo(map.value)
 
+    selectedPoiId.value = properties.id
+    highlightPoi(properties.id, true)
+
     activePopup.on('close', () => {
       render(null, container)
       activePopup = null
+      selectedPoiId.value = null
+      highlightPoi(properties.id, false)
     })
   }
 
@@ -129,10 +143,17 @@ export const useMapStore = defineStore('map', () => {
   const nextPoiIndex = ref(0)
   const hasMorePois = computed(() => nextPoiIndex.value < allPois.value.length)
 
+  const hasOverlap = ref(false)
+  const category = ref<CategoryFilter>('All')
+  const selectedPoiId = ref<string | null>(null)
+  let poisInArea: Feature<Point>[] = []
+
   // used by both the markers and the list
   function focusPoi(poi: Feature<Point>) {
     if (!map.value) return
     const lngLat = poi.geometry.coordinates as [number, number]
+
+    map.value.getContainer().scrollIntoView({behavior: 'smooth', block: 'nearest' })
 
     map.value.flyTo({
       center: lngLat,
@@ -144,12 +165,18 @@ export const useMapStore = defineStore('map', () => {
   }
 
   function addPoiMarker(poi: Feature<Point>, currentMap: mapboxgl.Map) {
-    const el = document.createElement('div')
-    el.className = 'poi-marker'
+    const { id, name } = poi.properties as POIProperties
 
-    const dot = document.createElement('div')
+    const el = document.createElement('button')
+    el.type = 'button'
+    el.className = 'poi-marker'
+    el.dataset.id = id
+    el.setAttribute('aria-label', name ?? 'Unnamed location')
+    el.classList.toggle('is-active', id === selectedPoiId.value)
+
+    const dot = document.createElement('span')
     dot.className = 'poi-marker-dot'
-    dot.style.backgroundColor = getRandomPOIColor()
+    render(createVNode(categoryIcons[getCategory(poi)], { size: 14 }), dot)
     el.appendChild(dot)
 
     el.addEventListener('click', (e: MouseEvent) => {
@@ -164,22 +191,33 @@ export const useMapStore = defineStore('map', () => {
     poiMarkers.push(marker)
   }
 
-  function clearPoiMarkers() {
-    poiMarkers.forEach((marker) => marker.remove())
-    poiMarkers.length = 0
+  function highlightPoi(id: string, on: boolean) {
+    poiMarkers
+      .map((marker) => marker.getElement())
+      .filter((el) => el.dataset.id === id)
+      .forEach((el) => el.classList.toggle('is-active', on || id === selectedPoiId.value))
   }
 
-  async function getPois(overlap: Feature<Polygon | MultiPolygon> | null) {
-    const currentMap = map.value
-    latestOverlap = overlap
+  function clearPois() {
     activePopup?.remove()
-    clearPoiMarkers()
+    poiMarkers.forEach((marker) => marker.remove())
+    poiMarkers.length = 0
     allPois.value = []
     rankedPois.value = []
     nextPoiIndex.value = 0
     poisError.value = ''
     isLoadingPois.value = false
+  }
+
+  async function getPois(overlap: Feature<Polygon | MultiPolygon> | null) {
+    const currentMap = map.value
+    latestOverlap = overlap
+    hasOverlap.value = Boolean(overlap)
+    poisInArea = []
+    clearPois()
     if (!overlap || !currentMap) return
+
+    isLoadingPois.value = true
 
     try {
       const pois = await loadMeetupPois()
@@ -187,31 +225,45 @@ export const useMapStore = defineStore('map', () => {
       if (overlap !== latestOverlap || currentMap !== map.value) return
 
       const center = turf.centroid(overlap)
-      allPois.value = pois
+      poisInArea = pois
         .filter((poi) => turf.booleanPointInPolygon(poi, overlap))
         .sort((a, b) => turf.distance(center, a) - turf.distance(center, b))
     } catch (error) {
       console.error(error)
       if (overlap === latestOverlap) {
+        isLoadingPois.value = false
         poisError.value = "Couldn't load places. Change a travel budget to retry."
       }
       return
     }
 
-    await loadMorePois()
+    showPois()
+  }
+
+  function showPois() {
+    clearPois()
+    allPois.value = poisInArea.filter(
+      (poi) => category.value === 'All' || getCategory(poi) === category.value,
+    )
+    loadMorePois()
+  }
+
+  function setCategory(value: CategoryFilter) {
+    category.value = value
+    if (poisInArea.length) showPois()
   }
 
   async function loadMorePois() {
     const currentMap = map.value
-    const overlap = latestOverlap
+    const pois = allPois.value
     if (isLoadingPois.value || !currentMap || !hasMorePois.value) return
 
-    // false once the shared area or the map has changed
-    const isCurrent = () => overlap === latestOverlap && currentMap === map.value
+    // false once the area, filter or map has changed
+    const isCurrent = () => pois === allPois.value && currentMap === map.value
 
     // Mapbox allows 25 points per request, and each friend uses one
     const batchSize = Math.min(20, 25 - locations.value.length)
-    const batch = allPois.value.slice(nextPoiIndex.value, nextPoiIndex.value + batchSize)
+    const batch = pois.slice(nextPoiIndex.value, nextPoiIndex.value + batchSize)
 
     isLoadingPois.value = true
     poisError.value = ''
@@ -223,9 +275,7 @@ export const useMapStore = defineStore('map', () => {
       nextPoiIndex.value += batch.length
       rankedPois.value.push(...newRankings)
       rankedPois.value.sort((a, b) => a.maxTime - b.maxTime)
-
-      clearPoiMarkers()
-      rankedPois.value.forEach((item) => addPoiMarker(item.poi, currentMap))
+      newRankings.forEach((item) => addPoiMarker(item.poi, currentMap))
     } catch (error) {
       console.error(error)
       if (isCurrent()) poisError.value = "Couldn't get travel times. Please try again."
@@ -271,6 +321,7 @@ async function rankPois(batch: Feature<Point>[]) {
 
     return [{
       poi,
+      times,
       maxTime: Math.max(...times as number[])
     }]
   })
@@ -314,7 +365,18 @@ async function rankPois(batch: Feature<Point>[]) {
         layout: {},
         paint: {
           'fill-color': ['get', 'color'],
-          'fill-opacity': 0.2
+          'fill-opacity': 0.12
+        }
+      }, 'poi-label')
+
+      map.value?.addLayer({
+        id: 'isoOutlineLayer',
+        type: 'line',
+        source: 'iso',
+        paint: {
+          'line-color': ['get', 'color'],
+          'line-width': 2,
+          'line-opacity': 0.9
         }
       }, 'poi-label')
 
@@ -325,9 +387,9 @@ async function rankPois(batch: Feature<Point>[]) {
         layout: {},
         paint: {
           'fill-color': INTERSECT_COLOR,
-          'fill-opacity': 0.5
+          'fill-opacity': 0.35
         }
-      })
+      }, 'poi-label')
 
       map.value?.addLayer({
         id: 'intersectOutlineLayer',
@@ -338,12 +400,10 @@ async function rankPois(batch: Feature<Point>[]) {
           'line-cap': 'round'
         },
         paint: {
-          'line-width': 5,
-          'line-opacity': 1,
-          'line-color': INTERSECT_COLOR 
+          'line-width': 2.5,
+          'line-color': INTERSECT_COLOR
         }
-      })
-
+      }, 'poi-label')
     })
   }
 
@@ -408,5 +468,5 @@ async function rankPois(batch: Feature<Point>[]) {
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, focusPoi, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, focusPoi, highlightPoi, selectedPoiId, hasOverlap, category, setCategory, allPois, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
 })
