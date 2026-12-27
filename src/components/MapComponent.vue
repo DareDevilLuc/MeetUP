@@ -22,12 +22,14 @@ onBeforeUnmount(() => mapStore.destroyMap())
     <div v-if="hasToken" ref="mapEl" class="map" />
 
     <Transition name="slide-fade">
-      <div v-if="mapStore.poisList.length != 0" class="d-flex flex-column map-overlay justify-content-start">
+      <div v-if="mapStore.rankedPois.length != 0" class="d-flex flex-column map-overlay justify-content-start">
         POSSIBLE LOCATIONS TO MEET
 
         <div class="d-flex flex-column gap-1 overflow-y-auto mt-3">
-          <POIItem v-for="(poi, index) in mapStore.poisList" :key="index" :poi="poi"/>
+          <POIItem v-for="(poi, index) in mapStore.rankedPois" :key="index" :poi="poi.poi" :maxTime="poi.maxTime"/>
+          <button @click="mapStore.loadMorePois">Load More</button>
         </div>
+
 
       </div>
     </Transition>

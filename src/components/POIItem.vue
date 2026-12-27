@@ -8,6 +8,7 @@ const mapStore = useMapStore()
 
 const props = defineProps<{
   poi: Feature<Point> 
+  maxTime: number
 }>()
 
 let properties: POIProperties = props.poi.properties as POIProperties
@@ -40,6 +41,9 @@ function goToPOI(e: MouseEvent) {
         {{ properties.amenity }}
       </div>
 
+      <div class="travel-time">
+        {{ Math.ceil(props.maxTime / 60) }} min maximum travel time
+      </div>
     </div>
   </div>
 </template>
