@@ -1,4 +1,4 @@
-import { ref, shallowRef, createVNode, render } from 'vue'
+import { computed, ref, shallowRef, createVNode, render } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
@@ -122,123 +122,117 @@ export const useMapStore = defineStore('map', () => {
     })
   }
 
-  const poisList = ref<Feature<Point>[]>([])
   const allPois = ref<Feature<Point>[]>([])
-  const poiLimit = 20
   const rankedPois = ref<RankedPOI[]>([])
   const isLoadingPois = ref(false)
-  let nextPoiIndex = 0
+  const poisError = ref('')
+  const nextPoiIndex = ref(0)
+  const hasMorePois = computed(() => nextPoiIndex.value < allPois.value.length)
 
-  function addPoiMarker(poi: Feature<Point>, currentMap: mapboxgl.Map) {
-  const el = document.createElement('div')
-  el.className = 'poi-marker'
+  // used by both the markers and the list
+  function focusPoi(poi: Feature<Point>) {
+    if (!map.value) return
+    const lngLat = poi.geometry.coordinates as [number, number]
 
-  const dot = document.createElement('div')
-  dot.className = 'poi-marker-dot'
-  dot.style.backgroundColor = getRandomPOIColor()
-
-  el.appendChild(dot)
-
-  el.addEventListener('click', (e: MouseEvent) => {
-    e.stopPropagation()
-
-    const [lng, lat] = poi.geometry.coordinates
-
-    currentMap.flyTo({
-      center: [lng!, lat!],
-      zoom: 15,
+    map.value.flyTo({
+      center: lngLat,
+      zoom: Math.max(map.value.getZoom(), 15),
+      offset: [0, 150],
       essential: true,
     })
+    openPoiPopup(lngLat, poi.properties as POIProperties)
+  }
 
-    if (poi.properties) {
-      openPoiPopup([lng!, lat!], poi.properties as POIProperties)
-    }
-  })
+  function addPoiMarker(poi: Feature<Point>, currentMap: mapboxgl.Map) {
+    const el = document.createElement('div')
+    el.className = 'poi-marker'
 
-  const marker = new mapboxgl.Marker({ element: el })
-    .setLngLat(poi.geometry.coordinates as [number, number])
-    .addTo(currentMap)
+    const dot = document.createElement('div')
+    dot.className = 'poi-marker-dot'
+    dot.style.backgroundColor = getRandomPOIColor()
+    el.appendChild(dot)
 
-  poiMarkers.push(marker)
-}
+    el.addEventListener('click', (e: MouseEvent) => {
+      e.stopPropagation()
+      focusPoi(poi)
+    })
 
+    const marker = new mapboxgl.Marker({ element: el })
+      .setLngLat(poi.geometry.coordinates as [number, number])
+      .addTo(currentMap)
 
-  async function getPois(overlap : Feature<Polygon | MultiPolygon> | null){
+    poiMarkers.push(marker)
+  }
+
+  function clearPoiMarkers() {
+    poiMarkers.forEach((marker) => marker.remove())
+    poiMarkers.length = 0
+  }
+
+  async function getPois(overlap: Feature<Polygon | MultiPolygon> | null) {
     const currentMap = map.value
     latestOverlap = overlap
     activePopup?.remove()
-    poiMarkers.forEach(marker => marker.remove())
-    poiMarkers.length = 0
+    clearPoiMarkers()
     allPois.value = []
-    poisList.value = []
     rankedPois.value = []
-    nextPoiIndex = 0
+    nextPoiIndex.value = 0
+    poisError.value = ''
+    isLoadingPois.value = false
     if (!overlap || !currentMap) return
 
-    const pois = await loadMeetupPois()
+    try {
+      const pois = await loadMeetupPois()
 
-
-    // the overlap or screen may have changed while loading
-    if (overlap !== latestOverlap || currentMap !== map.value) return
-
-      let newPois = pois.filter((poi) => turf.booleanPointInPolygon(poi, overlap))
+      if (overlap !== latestOverlap || currentMap !== map.value) return
 
       const center = turf.centroid(overlap)
+      allPois.value = pois
+        .filter((poi) => turf.booleanPointInPolygon(poi, overlap))
+        .sort((a, b) => turf.distance(center, a) - turf.distance(center, b))
+    } catch (error) {
+      console.error(error)
+      if (overlap === latestOverlap) {
+        poisError.value = "Couldn't load places. Change a travel budget to retry."
+      }
+      return
+    }
 
-      newPois.sort((a, b) => 
-        turf.distance(center, a, { units: 'kilometers' }) - 
-        turf.distance(center, b, { units: 'kilometers' })
-      )
-
-
-      allPois.value = newPois
-      rankedPois.value = []
-      nextPoiIndex = 0
-
-      await loadMorePois()
-
+    await loadMorePois()
   }
-
 
   async function loadMorePois() {
-  if (isLoadingPois.value) return
+    const currentMap = map.value
+    const overlap = latestOverlap
+    if (isLoadingPois.value || !currentMap || !hasMorePois.value) return
 
-  const currentMap = map.value
-  if (!currentMap) return
+    // false once the shared area or the map has changed
+    const isCurrent = () => overlap === latestOverlap && currentMap === map.value
 
-  const batch = allPois.value.slice(
-    nextPoiIndex,
-    nextPoiIndex + poiLimit
-  )
+    // Mapbox allows 25 points per request, and each friend uses one
+    const batchSize = Math.min(20, 25 - locations.value.length)
+    const batch = allPois.value.slice(nextPoiIndex.value, nextPoiIndex.value + batchSize)
 
-  if (batch.length === 0) return
+    isLoadingPois.value = true
+    poisError.value = ''
 
-  isLoadingPois.value = true
+    try {
+      const newRankings = await rankPois(batch)
+      if (!isCurrent()) return
 
-  try {
-    const newRankings = await rankPois(batch)
+      nextPoiIndex.value += batch.length
+      rankedPois.value.push(...newRankings)
+      rankedPois.value.sort((a, b) => a.maxTime - b.maxTime)
 
-    // Check whether the overlap or map changed.
-    if (!currentMap || currentMap !== map.value) return
-
-    rankedPois.value.push(...newRankings)
-
-    // Sort ALL evaluated POIs by their longest travel time.
-    rankedPois.value.sort((a, b) => a.maxTime - b.maxTime)
-
-    // Update the displayed list.
-    nextPoiIndex += batch.length
-
-    // Recreate markers in the updated ranking order.
-    poiMarkers.forEach(marker => marker.remove())
-    poiMarkers.length = 0
-
-    rankedPois.value.forEach(item => addPoiMarker(item.poi, currentMap))
-
-  } finally {
-    isLoadingPois.value = false
+      clearPoiMarkers()
+      rankedPois.value.forEach((item) => addPoiMarker(item.poi, currentMap))
+    } catch (error) {
+      console.error(error)
+      if (isCurrent()) poisError.value = "Couldn't get travel times. Please try again."
+    } finally {
+      if (isCurrent()) isLoadingPois.value = false
+    }
   }
-}
 
 async function rankPois(batch: Feature<Point>[]) {
   const friends = locations.value
@@ -414,5 +408,5 @@ async function rankPois(batch: Feature<Point>[]) {
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, openPoiPopup, allPois, loadMorePois, rankedPois}
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, focusPoi, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
 })
