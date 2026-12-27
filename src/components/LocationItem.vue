@@ -12,7 +12,8 @@ const minutes = ref(props.location.travelbudget)
 // keeps the slider right when "Add 5 minutes" changes everyone's time
 watch(() => props.location.travelbudget, (value) => (minutes.value = value))
 
-const modeLabels = { driving: 'by car', cycling: 'by bike', walking: 'on foot' }
+import { modeLabels } from '@/utils/travel'
+
 </script>
 
 <template>

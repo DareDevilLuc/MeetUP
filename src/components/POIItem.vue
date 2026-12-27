@@ -4,6 +4,7 @@ import { useMapStore } from '@/stores/mapStore'
 import type { POIProperties } from '@/types/Location'
 import type { RankedPOI } from '@/types/RankedPOI'
 import { categoryIcons, getCategory } from '@/utils/poi'
+import { toMinutes } from '@/utils/travel'
 
 const props = defineProps<{ item: RankedPOI }>()
 
@@ -12,7 +13,6 @@ const mapStore = useMapStore()
 const place = computed(() => props.item.poi.properties as POIProperties)
 const icon = computed(() => categoryIcons[getCategory(props.item.poi)])
 
-const toMinutes = (seconds: number) => Math.max(1, Math.round(seconds / 60))
 </script>
 
 <template>
@@ -20,7 +20,7 @@ const toMinutes = (seconds: number) => Math.max(1, Math.round(seconds / 60))
     type="button"
     class="poi-item"
     :class="{ selected: mapStore.selectedPoiId === place.id }"
-    @click="mapStore.focusPoi(item.poi)"
+    @click="mapStore.focusPoi(item)"
     @mouseenter="mapStore.highlightPoi(place.id, true)"
     @mouseleave="mapStore.highlightPoi(place.id, false)"
   >

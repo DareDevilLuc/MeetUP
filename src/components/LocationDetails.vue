@@ -1,69 +1,53 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { Check, Copy, ExternalLink } from '@lucide/vue'
 import { useMapStore } from '@/stores/mapStore'
 import type { POIProperties } from '@/types/Location'
+import type { RankedPOI } from '@/types/RankedPOI'
+import { getCategory } from '@/utils/poi'
+import { modeLabels, toMinutes } from '@/utils/travel'
 
-const props = defineProps<{
-  poi: POIProperties
-  lngLat: [number, number]
-}>()
+const props = defineProps<{ item: RankedPOI }>()
 
-const category = props.poi.shop === 'mall' ? 'Mall' : 'Cafe'
+const mapStore = useMapStore()
 
-const address = [props.poi.addr_street, props.poi.adm4_name, props.poi.adm3_name]
-  .filter(Boolean)
-  .join(', ')
+const poi = props.item.poi.properties as POIProperties
+const [lng, lat] = props.item.poi.geometry.coordinates as [number, number]
 
-const hours = props.poi.opening_hours
-  ?.replace('24/7', 'Open 24 hours')
-  .replace('Mo-Su', 'Daily')
+const category = getCategory(props.item.poi)
+
+const address = [poi.addr_street, poi.adm4_name, poi.adm3_name].filter(Boolean).join(', ')
+
+const hours = poi.opening_hours?.replace('24/7', 'Open 24 hours').replace('Mo-Su', 'Daily')
 
 // ---------- Travel times ----------
 
-const friends = useMapStore().locations
-const minutes = ref<number[]>([])
-const isLoading = ref(true)
-const longest = computed(() => Math.max(...minutes.value))
+const modeLabel = modeLabels[mapStore.travelMode]
+const longest = toMinutes(props.item.maxTime)
 
-onMounted(async () => {
-  const points = [...friends.map((f) => [f.lng, f.lat]), props.lngLat].join(';')
-  const sources = friends.map((_, i) => i).join(';')
-
-  try {
-    const res = await fetch(
-      `https://api.mapbox.com/directions-matrix/v1/mapbox/driving/${points}` +
-        `?sources=${sources}&destinations=${friends.length}&annotations=duration` +
-        `&access_token=${import.meta.env.VITE_MAPBOX_TOKEN}`,
-    )
-    if (!res.ok) throw new Error(`Matrix failed: ${res.status}`)
-    const durations: (number | null)[][] = (await res.json()).durations
-    const seconds = durations.map((row) => row[0])
-
-    // only show the comparison when there is a route for everyone
-    if (seconds.every((s) => s != null)) {
-      minutes.value = seconds.map((s) => Math.max(1, Math.round(s / 60)))
-    }
-  } catch (error) {
-    console.error(error) 
-  } finally {
-    isLoading.value = false
-  }
-})
+const trips = computed(() =>
+  props.item.times.map((time, i) => ({
+    name: mapStore.locations[i]?.name,
+    color: mapStore.locations[i]?.color,
+    minutes: toMinutes(time),
+  })),
+)
 
 // ---------- Links ----------
 
-const locationQuery = props.poi.name
-  ? [props.poi.name, props.poi.addr_full, props.poi.adm3_name].filter(Boolean).join(', ')
-  : `${props.lngLat[1]},${props.lngLat[0]}`
+const locationQuery = poi.name
+  ? [poi.name, poi.addr_full, poi.adm3_name].filter(Boolean).join(', ')
+  : `${lat},${lng}`
 
 const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(locationQuery)}`
 
 const copied = ref(false)
 
 async function copyPlace() {
-  const trip = minutes.value.length ? ` (${longest.value} min at most for everyone)` : ''
-  await navigator.clipboard.writeText(`Let's meet at ${props.poi.name ?? 'this place'}${trip}: ${mapUrl}`)
+  const place = poi.name ?? 'this place'
+  await navigator.clipboard.writeText(
+    `Let's meet at ${place} (${longest} min at most for everyone, ${modeLabel}): ${mapUrl}`,
+  )
   copied.value = true
   setTimeout(() => (copied.value = false), 2000)
 }
@@ -75,19 +59,18 @@ async function copyPlace() {
     <p class="muted">{{ category }}<template v-if="hours">, {{ hours }}</template></p>
     <p v-if="address" class="muted">{{ address }}</p>
 
-    <p v-if="isLoading" class="muted loading" role="status">Getting travel times…</p>
-    <table v-else-if="minutes.length">
-      <caption>Travel time by car</caption>
+    <table>
+      <caption>Travel time {{ modeLabel }}</caption>
       <tbody>
-        <tr v-for="(friend, i) in friends" :key="friend.id">
-          <th scope="row">Friend {{ i + 1 }}</th>
+        <tr v-for="(trip, i) in trips" :key="i">
+          <th scope="row" :title="trip.name">{{ trip.name }}</th>
           <td class="track">
             <span
               class="bar"
-              :style="{ width: `${((minutes[i] ?? 0) / longest) * 100}%`, background: friend.color }"
+              :style="{ width: `${(trip.minutes / longest) * 100}%`, background: trip.color }"
             />
           </td>
-          <td class="minutes">{{ minutes[i] }} min</td>
+          <td class="minutes">{{ trip.minutes }} min</td>
         </tr>
       </tbody>
     </table>
@@ -123,10 +106,6 @@ h3 {
 
 p {
   line-height: inherit;
-}
-
-.loading {
-  margin-top: 12px;
 }
 
 table {
