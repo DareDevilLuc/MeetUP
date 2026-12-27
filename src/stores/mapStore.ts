@@ -304,5 +304,5 @@ export const useMapStore = defineStore('map', () => {
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, poisList }
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, poisList, openPoiPopup}
 })

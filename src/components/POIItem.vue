@@ -13,6 +13,7 @@ const props = defineProps<{
 let properties: POIProperties = props.poi.properties as POIProperties
 
 function goToPOI(e: MouseEvent) {
+  e.stopPropagation()
 
   const [lng, lat] = props.poi.geometry.coordinates
   mapStore.map?.flyTo({
@@ -20,12 +21,15 @@ function goToPOI(e: MouseEvent) {
     zoom: 15,
     essential: true,
   })
+
+  mapStore.openPoiPopup([lng as number, lat as number], properties)
+
 }
 
 </script>
 
 <template>
-  <div class="poi-item p-2">
+  <div class="poi-item p-2" @click="goToPOI">
     <div class="d-flex flex-column align-items-start ">
 
       <div class="main-name">
@@ -46,6 +50,7 @@ function goToPOI(e: MouseEvent) {
   border-radius: 16px;
   border: 1px solid gray;
   box-sizing: border-box;
+  cursor: pointer;
 }
 
 .amenity-sub{
