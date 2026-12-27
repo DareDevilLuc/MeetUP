@@ -494,6 +494,7 @@ async function rankPois(batch: Feature<Point>[]) {
     target.marker.remove()
 
     locations.value = locations.value.filter((l) => l.id !== id)
+    currId -= 1
 
     drawIsos()
 
