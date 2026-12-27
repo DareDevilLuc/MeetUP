@@ -92,7 +92,7 @@ const images = [
   font-weight: 600;
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1024px) {
   .intro {
     padding: 48px 24px;
   }
