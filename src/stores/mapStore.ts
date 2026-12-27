@@ -109,6 +109,8 @@ export const useMapStore = defineStore('map', () => {
       anchor: 'bottom',
       closeButton: true,
       closeOnClick: true,
+      className: 'poi-popup',
+            maxWidth: '320px',
     })
       .setLngLat(lngLat)
       .setDOMContent(container)
@@ -164,6 +166,7 @@ export const useMapStore = defineStore('map', () => {
   async function getPois(overlap : Feature<Polygon | MultiPolygon> | null){
     const currentMap = map.value
     latestOverlap = overlap
+    activePopup?.remove()
     poiMarkers.forEach(marker => marker.remove())
     poiMarkers.length = 0
     allPois.value = []
