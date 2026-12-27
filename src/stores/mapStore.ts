@@ -110,6 +110,8 @@ export const useMapStore = defineStore('map', () => {
       anchor: 'bottom',
       closeButton: true,
       closeOnClick: true,
+      className: 'poi-popup',
+            maxWidth: '320px',
     })
       .setLngLat(lngLat)
       .setDOMContent(container)
@@ -124,6 +126,7 @@ export const useMapStore = defineStore('map', () => {
   async function getPois(overlap : Feature<Polygon | MultiPolygon> | null){
     const currentMap = map.value
     latestOverlap = overlap
+    activePopup?.remove()
     poiMarkers.forEach(marker => marker.remove())
     poiMarkers.length = 0
     if (!overlap || !currentMap) return
@@ -147,15 +150,16 @@ export const useMapStore = defineStore('map', () => {
       el.addEventListener('click', (e: MouseEvent) => {
         e.stopPropagation()
 
-        const [lng, lat] = poi.geometry.coordinates
-        map.value?.flyTo({
-          center: [lng as number, lat as number],
-          zoom: 15,
+        const lngLat = poi.geometry.coordinates as [number, number]
+        currentMap.flyTo({
+          center: lngLat,
+          zoom: Math.max(currentMap.getZoom(), 15),
+          offset: [0, 150],
           essential: true,
         })
 
         if (poi.properties) {
-          openPoiPopup([lng as number, lat as number], poi.properties as POIProperties);
+          openPoiPopup(lngLat, poi.properties as POIProperties)
         }
       })
 
