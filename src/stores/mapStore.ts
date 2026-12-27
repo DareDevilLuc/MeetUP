@@ -145,13 +145,13 @@ export const useMapStore = defineStore('map', () => {
     const [lng, lat] = poi.geometry.coordinates
 
     currentMap.flyTo({
-      center: [lng, lat],
+      center: [lng!, lat!],
       zoom: 15,
       essential: true,
     })
 
     if (poi.properties) {
-      openPoiPopup([lng, lat], poi.properties as POIProperties)
+      openPoiPopup([lng!, lat!], poi.properties as POIProperties)
     }
   })
 
