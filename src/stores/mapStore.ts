@@ -2,7 +2,7 @@ import { computed, nextTick, ref, shallowRef, createVNode, render } from 'vue'
 import { defineStore } from 'pinia'
 import mapboxgl, { Marker } from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
-import type { Location, POIProperties } from '@/types/Location.ts'
+import type { Location, POIProperties, TravelMode } from '@/types/Location.ts'
 import type { RankedPOI } from '@/types/RankedPOI'
 import type { Feature, FeatureCollection, GeoJsonProperties, Geometry, MultiPolygon, Point, Polygon } from 'geojson'
 import * as turf from '@turf/turf'
@@ -14,7 +14,7 @@ let HIGHLIGHT_COLORS = [
   '#e6194b', // red
   '#f58231', // orange
   '#ffc800', // yellow
-  '#00a6a6', // teal
+  '#911eb4', // purple
   '#f032e6', // magenta
   '#9a6324', // brown
   '#3cb44b' // green
@@ -23,7 +23,7 @@ let HIGHLIGHT_COLORS = [
 let INTERSECT_COLOR = '#0f766e' // teal
 let currId = 0
 const urlBase = 'https://api.mapbox.com/isochrone/v1/mapbox/';
-let profile = 'driving'
+const MAX_MINUTES = 60
 
 export const useMapStore = defineStore('map', () => {
   mapboxgl.accessToken = import.meta.env.VITE_MAPBOX_TOKEN
@@ -33,24 +33,43 @@ export const useMapStore = defineStore('map', () => {
 
   const isoError = ref('')
 
-  async function FetchIsos(location: Location) {
-    const minutes = location.travelbudget
+  const travelMode = ref<TravelMode>('driving')
+  const noSharedArea = ref(false)
+  let pendingIsos = 0
+
+  // replaces the friend instead of editing it, so the page updates
+  function patchLocation(id: number, changes: Partial<Location>) {
+    locations.value = locations.value.map((l) => (l.id === id ? { ...l, ...changes } : l))
+  }
+
+  async function FetchIsos(id: number) {
+    const location = locations.value.find((l) => l.id === id)
+    if (!location) return
+    
+    const { lng, lat, color, name, travelbudget } = location
+    const mode = travelMode.value
     let iso: Location['iso']
     let message = ''
+    pendingIsos++
 
     try {
-      const res = await fetch(`${urlBase}${profile}/${location.lng},${location.lat}?contours_minutes=${minutes}&contours_colors=${location.color.slice(1)}&polygons=true&access_token=${mapboxgl.accessToken}`)
+      const res = await fetch(`${urlBase}${mode}/${lng},${lat}?contours_minutes=${travelbudget}&contours_colors=${color.slice(1)}&polygons=true&access_token=${mapboxgl.accessToken}`)
       if (!res.ok) throw new Error(`Isochrone failed: ${res.status}`)
       iso = (await res.json()).features?.[0]
     } catch (error) {
       console.error(error)
-      message = `Couldn't load the travel area for ${location.address}. Change the budget to retry.`
+      message = `Couldn't load the travel area for ${name}. Change the travel time to retry.`
     }
 
-    if (location.travelbudget !== minutes) return
-    location.iso = iso
-    if (message || locations.value.every((l) => l.iso)) isoError.value = message
-    drawIsos()
+    pendingIsos--
+
+    const current = locations.value.find((l) => l.id === id)
+    if (current?.travelbudget === travelbudget && travelMode.value === mode) {
+      patchLocation(id, { iso })
+      if (message) isoError.value = message
+    }
+
+    if (!pendingIsos) drawIsos()
   }
 
   function drawIsos(){
@@ -65,7 +84,12 @@ export const useMapStore = defineStore('map', () => {
 
   function getIntersection(){
     const features = locations.value.flatMap(location => location.iso ?? [])
-    const overlap = features.length < 2 || features.length < locations.value.length ? null : turf.intersect(turf.featureCollection(features))
+    const allLoaded = features.length === locations.value.length
+    const canCompare = allLoaded && features.length >= 2
+    const overlap = canCompare ? turf.intersect(turf.featureCollection(features)) : null
+
+    noSharedArea.value = canCompare && !overlap
+    if (allLoaded) isoError.value = ''
 
     map.value?.getSource<mapboxgl.GeoJSONSource>('intersectIso')?.setData(overlap ?? turf.featureCollection([]))
 
@@ -299,7 +323,7 @@ async function rankPois(batch: Feature<Point>[]) {
     .join(';')
 
   const url =
-    `https://api.mapbox.com/directions-matrix/v1/mapbox/${profile}/` +
+    `https://api.mapbox.com/directions-matrix/v1/mapbox/${travelMode.value}/` +
     coordinates.map(coord => coord.join(',')).join(';') +
     `?sources=${sources}&destinations=${destinations}` +
     `&annotations=duration&access_token=${mapboxgl.accessToken}`
@@ -429,20 +453,35 @@ async function rankPois(batch: Feature<Point>[]) {
 
     currId += 1
 
-    let location = { id: currId, address: address, lng: lng, lat: lat, marker: marker, color: markerColor, travelbudget: 10}
+    const location: Location = { id: currId, name: `Friend ${currId}`, address, lng, lat, marker, color: markerColor, travelbudget: 15 }
 
     locations.value = [...locations.value, location]
 
-    FetchIsos(location)
+    FetchIsos(location.id)
+  }
+  
+  function renameLocation(id: number, name: string) {
+    patchLocation(id, { name: name.trim() || `Friend ${id}` })
   }
 
-  async function updateBudget(id:number, minutes: number){
-    const changedLocation: Location | undefined = locations.value.find((l) => l.id == id)
-    if(!changedLocation) return
+  function updateBudget(id: number, minutes: number) {
+    const location = locations.value.find((l) => l.id === id)
+    if (!location || (location.travelbudget === minutes && location.iso)) return
 
-    changedLocation.travelbudget = minutes
+    // replaces the friend instead of editing it, so the page updates
+    patchLocation(id, { travelbudget: minutes })
+    FetchIsos(id)
+  }
 
-    FetchIsos(changedLocation)
+  function extendEveryone(minutes: number) {
+    locations.value.forEach((l) =>
+    updateBudget(l.id, Math.min(l.travelbudget + minutes, MAX_MINUTES)),
+    )
+  }
+
+  function setTravelMode(mode: TravelMode) {
+    travelMode.value = mode
+    locations.value.forEach((l) => FetchIsos(l.id))
   }
 
   function removeLocation(id: number) {
@@ -468,5 +507,5 @@ async function rankPois(batch: Feature<Point>[]) {
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, updateBudget, isoError, focusPoi, highlightPoi, selectedPoiId, hasOverlap, category, setCategory, allPois, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, renameLocation, updateBudget, extendEveryone, travelMode, setTravelMode, noSharedArea, isoError, focusPoi, highlightPoi, selectedPoiId, hasOverlap, category, setCategory, allPois, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
 })
