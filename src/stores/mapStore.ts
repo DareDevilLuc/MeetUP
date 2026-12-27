@@ -111,12 +111,11 @@ export const useMapStore = defineStore('map', () => {
   let latestOverlap: Feature<Polygon | MultiPolygon> | null = null
   let meetupPois: Promise<Feature<Point>[]> | undefined
 
-  // the file is large, so load it once and keep only malls and cafes
+  // load the file once, then reuse it 
   function loadMeetupPois() {
-    meetupPois ??= fetch('/points_of_interest.geojson')
+    meetupPois ??= fetch('/meetup_pois.json')
       .then((res) => res.json())
-      .then((pois: FeatureCollection) => pois.features.filter((f): f is Feature<Point> =>
-        f.geometry.type === 'Point' && (f.properties?.shop === 'mall' || f.properties?.amenity === 'cafe')))
+      .then((pois: FeatureCollection<Point>) => pois.features)
       .catch((error) => {
         meetupPois = undefined // allow a retry
         throw error
@@ -258,7 +257,7 @@ export const useMapStore = defineStore('map', () => {
       console.error(error)
       if (overlap === latestOverlap) {
         isLoadingPois.value = false
-        poisError.value = "Couldn't load places. Change a travel budget to retry."
+        poisError.value = "Couldn't load places. Change a travel time to retry."
       }
       return
     }
