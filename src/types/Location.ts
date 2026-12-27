@@ -1,7 +1,10 @@
 import type { Feature, Polygon } from 'geojson'
 
+export type TravelMode = 'driving' | 'cycling' | 'walking'
+
 export interface Location{
   id: number,
+  name: string
   address: string
   lng: number,
   lat: number,

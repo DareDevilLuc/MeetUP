@@ -1,107 +1,144 @@
 <script setup lang="ts">
-import type { Location } from '@/types/Location.ts'
 import { ref, watch } from 'vue'
-import { useMapStore } from '@/stores/mapStore';
+import { MapPin, X } from '@lucide/vue'
+import { useMapStore } from '@/stores/mapStore'
+import type { Location } from '@/types/Location'
+
+const props = defineProps<{ location: Location }>()
 
 const mapStore = useMapStore()
+const minutes = ref(props.location.travelbudget)
 
-const props = defineProps<{
-  location: Location,
-  name: string
-}>()
+// keeps the slider right when "Add 5 minutes" changes everyone's time
+watch(() => props.location.travelbudget, (value) => (minutes.value = value))
 
-const budget = ref(props.location.travelbudget)
-
-let timer: ReturnType<typeof setTimeout> | undefined
-
-watch(budget, (minutes) => {
-  clearTimeout(timer)
-  if (!minutes) return
-
-  timer = setTimeout(async () => {
-    await mapStore.updateBudget(props.location.id, minutes)  
-  }, 500)
-})
-
-const changeableName = ref(props.name);
-import { X } from '@lucide/vue';
-
+const modeLabels = { driving: 'by car', cycling: 'by bike', walking: 'on foot' }
 </script>
 
 <template>
-  <div class="card-box location-item">
-    <div class="d-flex pb-2 gap-1">
-      <input
-        type="text"
-        v-model="changeableName"
-        :style="'color: '+ location.color"
-        class="location-name-input"
-      >
+  <div class="location-item">
+    <MapPin class="pin" :size="26" :fill="location.color" color="#fff" :stroke-width="1.5" />
 
-      <button
-        type="button"
-        class="location-button"
-        aria-label="Remove location"
-        @click="mapStore.removeLocation(location.id)"
-      >
-        <X />
-      </button>
-    </div>
-    <div class="location-address">
-      {{ location.address }}
-    </div>
-
-    <div class="d-flex align-items-center">
-      <div class="d-flex flex-grow-1 justify-content-between mt-2 align-items-center">
-        <span style="font-size: smaller; opacity: 50% ;">Travel Budget</span>
-        <v-number-input v-model="budget" :min="1" :max="60" control-variant="hidden" variant="outlined" maxWidth="50" density="compact" hide-details></v-number-input>
+    <div class="content">
+      <div class="top-row">
+        <input
+          type="text"
+          class="name-input"
+          aria-label="Friend's name"
+          :value="location.name"
+          @change="mapStore.renameLocation(location.id, ($event.target as HTMLInputElement).value)"
+        />
+        <button
+          type="button"
+          class="remove-button"
+          :aria-label="`Remove ${location.name}`"
+          @click="mapStore.removeLocation(location.id)"
+        >
+          <X :size="18" />
+        </button>
       </div>
-      <span class="ms-1">mins</span>
-    </div>
 
-    <v-slider :step="1" :min="1" :max="60" :color="location.color" v-model="budget" hide-details/>
+      <p class="address" :title="location.address">{{ location.address }}</p>
+
+      <div class="budget-row">
+        <v-slider
+          v-model="minutes"
+          :step="1"
+          :min="5"
+          :max="60"
+          color="#0f766e"
+          hide-details
+          :aria-label="`${location.name}'s longest trip in minutes`"
+          @end="mapStore.updateBudget(location.id, $event)"
+          @keyup="mapStore.updateBudget(location.id, minutes)"
+        />
+        <span class="minutes">
+          <strong>{{ Math.round(minutes) }} min</strong> {{ modeLabels[mapStore.travelMode] }}
+        </span>
+      </div>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.location-item{
-  padding: 1rem;
+.location-item {
+  display: flex;
+  gap: 10px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }
 
-.location-name-input {
-  background-color: #ffffff;
-  width: 100%;
-  padding: 0.25rem 0.5rem;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-}
-
-.location-button {
-  background-color: #ffffff;
-  color: #6b7280;
-  border: 1px solid #d1d5db;
-  border-radius: 4px;
-  padding: 0 0.6rem;
-  font-weight: 600;
-  line-height: 1;
-  cursor: pointer;
+.pin {
   flex-shrink: 0;
-  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  margin-top: 2px;
 }
 
-.location-button:hover {
-  background-color: #fee2e2;
-  color: #dc2626;
-  border-color: #fca5a5;
+.content {
+  flex: 1;
+  min-width: 0;
 }
 
-.location-button:active {
-  background-color: #fecaca;
+.top-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.location-address{
+.name-input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  margin-left: -7px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.name-input:hover {
+  border-color: var(--line);
+}
+
+.name-input:focus {
+  border-color: var(--teal);
+  outline: none;
+}
+
+.remove-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+}
+
+.remove-button:hover {
+  color: var(--ink);
+}
+
+.address {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
-  overflow: hidden;
+}
+
+.budget-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.minutes {
+  flex: 0 0 104px;
+  font-size: 13px;
+  text-align: right;
 }
 </style>
