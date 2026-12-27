@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 import { MapPin, X } from '@lucide/vue'
 import { useMapStore } from '@/stores/mapStore'
 import type { Location } from '@/types/Location'
+import { modeLabels } from '@/utils/travel'
 
 const props = defineProps<{ location: Location }>()
 
@@ -11,8 +12,6 @@ const minutes = ref(props.location.travelbudget)
 
 // keeps the slider right when "Add 5 minutes" changes everyone's time
 watch(() => props.location.travelbudget, (value) => (minutes.value = value))
-
-import { modeLabels } from '@/utils/travel'
 
 </script>
 
