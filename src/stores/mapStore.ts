@@ -128,13 +128,16 @@ export const useMapStore = defineStore('map', () => {
   // for the popup when markers are clicked
   let activePopup: mapboxgl.Popup | null = null
 
-  function openPoiPopup(lngLat: [number, number], properties: POIProperties) {
+  function openPoiPopup(item: RankedPOI) {
     if (!map.value) return
+
+    const lngLat = item.poi.geometry.coordinates as [number, number]
+    const { id } = item.poi.properties as POIProperties
 
     activePopup?.remove() // close current popup
 
     const container = document.createElement('div')
-    const vnode = createVNode(LocationDetails, { poi: properties, lngLat: lngLat })
+    const vnode = createVNode(LocationDetails, { item })
     render(vnode, container)
 
     activePopup = new mapboxgl.Popup({
@@ -143,20 +146,20 @@ export const useMapStore = defineStore('map', () => {
       closeButton: true,
       closeOnClick: true,
       className: 'poi-popup',
-            maxWidth: '320px',
+      maxWidth: '320px',
     })
       .setLngLat(lngLat)
       .setDOMContent(container)
       .addTo(map.value)
 
-    selectedPoiId.value = properties.id
-    highlightPoi(properties.id, true)
+    selectedPoiId.value = id
+    highlightPoi(id, true)
 
     activePopup.on('close', () => {
       render(null, container)
       activePopup = null
       selectedPoiId.value = null
-      highlightPoi(properties.id, false)
+      highlightPoi(id, false)
     })
   }
 
@@ -173,22 +176,22 @@ export const useMapStore = defineStore('map', () => {
   let poisInArea: Feature<Point>[] = []
 
   // used by both the markers and the list
-  function focusPoi(poi: Feature<Point>) {
+  function focusPoi(item: RankedPOI) {
     if (!map.value) return
-    const lngLat = poi.geometry.coordinates as [number, number]
 
-    map.value.getContainer().scrollIntoView({behavior: 'smooth', block: 'nearest' })
+    map.value.getContainer().scrollIntoView({ behavior: 'smooth', block: 'nearest' })
 
     map.value.flyTo({
-      center: lngLat,
+      center: item.poi.geometry.coordinates as [number, number],
       zoom: Math.max(map.value.getZoom(), 15),
       offset: [0, 150],
       essential: true,
     })
-    openPoiPopup(lngLat, poi.properties as POIProperties)
+    openPoiPopup(item)
   }
 
-  function addPoiMarker(poi: Feature<Point>, currentMap: mapboxgl.Map) {
+  function addPoiMarker(item: RankedPOI, currentMap: mapboxgl.Map) {
+    const { poi } = item
     const { id, name } = poi.properties as POIProperties
 
     const el = document.createElement('button')
@@ -205,7 +208,7 @@ export const useMapStore = defineStore('map', () => {
 
     el.addEventListener('click', (e: MouseEvent) => {
       e.stopPropagation()
-      focusPoi(poi)
+      focusPoi(item)
     })
 
     const marker = new mapboxgl.Marker({ element: el })
@@ -299,7 +302,7 @@ export const useMapStore = defineStore('map', () => {
       nextPoiIndex.value += batch.length
       rankedPois.value.push(...newRankings)
       rankedPois.value.sort((a, b) => a.maxTime - b.maxTime)
-      newRankings.forEach((item) => addPoiMarker(item.poi, currentMap))
+      newRankings.forEach((item) => addPoiMarker(item, currentMap))
     } catch (error) {
       console.error(error)
       if (isCurrent()) poisError.value = "Couldn't get travel times. Please try again."
