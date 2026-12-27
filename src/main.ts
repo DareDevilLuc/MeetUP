@@ -18,8 +18,8 @@ const app = createApp(App)
 const vuetify = createVuetify({
   components,
   directives,
+  theme: { defaultTheme: 'light' },
 })
-
 
 app.use(createPinia())
 app.use(router)
