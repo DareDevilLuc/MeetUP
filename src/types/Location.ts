@@ -11,6 +11,7 @@ export interface Location{
   marker: mapboxgl.Marker
   color: string
   travelbudget: number,
+  travelMode: TravelMode
   iso?: Feature<Polygon>
 }
 

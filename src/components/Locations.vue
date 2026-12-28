@@ -2,21 +2,13 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { MapboxSearchBox } from '@mapbox/search-js-web'
 import mapboxgl from 'mapbox-gl'
-import { Bike, Car, Footprints, TriangleAlert } from '@lucide/vue'
+import { TriangleAlert } from '@lucide/vue'
 import { useMapStore } from '@/stores/mapStore'
-import type { TravelMode } from '@/types/Location'
 import LocationItem from './LocationItem.vue'
-import SegmentedControl from './SegmentedControl.vue'
 
 const mapStore = useMapStore()
 const canExtend = computed(() => mapStore.locations.some((l) => l.travelbudget < 60))
 const searchEl = ref<HTMLDivElement | null>(null)
-
-const modes: { value: TravelMode; label: string; icon: typeof Car }[] = [
-  { value: 'driving', label: 'Car', icon: Car },
-  { value: 'cycling', label: 'Bike', icon: Bike },
-  { value: 'walking', label: 'Walk', icon: Footprints },
-]
 
 onMounted(() => {
   const searchBox = new MapboxSearchBox()
@@ -71,13 +63,6 @@ onMounted(() => {
 <template>
   <div ref="searchEl" class="search" />
 
-  <SegmentedControl
-    label="Travel mode"
-    :options="modes"
-    :model-value="mapStore.travelMode"
-    @update:model-value="mapStore.setTravelMode"
-  />
-
   <p v-if="mapStore.isoError" class="error" role="alert">
     <TriangleAlert :size="16" />
     {{ mapStore.isoError }}
@@ -105,7 +90,6 @@ onMounted(() => {
 <style scoped>
 .search {
   flex-shrink: 0;
-  margin-bottom: 12px;
 }
 
 .people {

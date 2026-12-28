@@ -1,24 +1,33 @@
 <script setup lang="ts" generic="T extends string">
-import type { Component } from 'vue'
+import { useId, type Component } from 'vue'
 
 defineProps<{
   label: string
   options: { value: T; label: string; icon?: Component }[]
+  iconsOnly?: boolean
 }>()
 
 const model = defineModel<T>({ required: true })
+const groupName = useId() // keeps each person's buttons separate
 </script>
 
 <template>
-  <div class="segmented" role="radiogroup" :aria-label="label">
+  <div class="segmented" :class="{ 'icons-only': iconsOnly }" role="radiogroup" :aria-label="label">
     <label
       v-for="option in options"
       :key="option.value"
       :class="{ active: model === option.value }"
+      :title="iconsOnly ? option.label : undefined"
     >
-      <input v-model="model" type="radio" :name="label" :value="option.value" />
+      <input
+        v-model="model"
+        type="radio"
+        :name="groupName"
+        :value="option.value"
+        :aria-label="option.label"
+      />
       <component :is="option.icon" v-if="option.icon" :size="16" />
-      {{ option.label }}
+      <template v-if="!iconsOnly">{{ option.label }}</template>
     </label>
   </div>
 </template>
@@ -44,6 +53,11 @@ label {
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
+}
+
+.icons-only label {
+  width: 40px;
+  height: 30px;
 }
 
 label + label {

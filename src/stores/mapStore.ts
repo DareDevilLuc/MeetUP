@@ -32,7 +32,6 @@ export const useMapStore = defineStore('map', () => {
 
   const isoError = ref('')
 
-  const travelMode = ref<TravelMode>('driving')
   const noSharedArea = ref(false)
   let pendingIsos = 0
 
@@ -45,14 +44,13 @@ export const useMapStore = defineStore('map', () => {
     const location = locations.value.find((l) => l.id === id)
     if (!location) return
     
-    const { lng, lat, color, name, travelbudget } = location
-    const mode = travelMode.value
+    const { lng, lat, color, name, travelbudget, travelMode } = location
     let iso: Location['iso']
     let message = ''
     pendingIsos++
 
     try {
-      const res = await fetch(`${urlBase}${mode}/${lng},${lat}?contours_minutes=${travelbudget}&contours_colors=${color.slice(1)}&polygons=true&access_token=${mapboxgl.accessToken}`)
+      const res = await fetch(`${urlBase}${travelMode}/${lng},${lat}?contours_minutes=${travelbudget}&contours_colors=${color.slice(1)}&polygons=true&access_token=${mapboxgl.accessToken}`)
       if (!res.ok) throw new Error(`Isochrone failed: ${res.status}`)
       iso = (await res.json()).features?.[0]
     } catch (error) {
@@ -63,7 +61,7 @@ export const useMapStore = defineStore('map', () => {
     pendingIsos--
 
     const current = locations.value.find((l) => l.id === id)
-    if (current?.travelbudget === travelbudget && travelMode.value === mode) {
+    if (current?.travelbudget === travelbudget && current.travelMode === travelMode) {
       patchLocation(id, { iso })
       if (message) isoError.value = message
     }
@@ -309,49 +307,53 @@ export const useMapStore = defineStore('map', () => {
     }
   }
 
-async function rankPois(batch: Feature<Point>[]) {
-  const friends = locations.value
+  // seconds from each friend to each place, for friends who travel the same way
+  async function fetchTimes(friends: Location[], batch: Feature<Point>[], mode: TravelMode) {
+    const coordinates = [
+      ...friends.map((friend) => [friend.lng, friend.lat]),
+      ...batch.map((poi) => poi.geometry.coordinates),
+    ]
+    const sources = friends.map((_, i) => i)
+    const destinations = batch.map((_, i) => friends.length + i)
 
-  const coordinates = [
-    ...friends.map(friend => [friend.lng, friend.lat]),
-    ...batch.map(poi => poi.geometry.coordinates)
-  ]
+    // Mapbox can't answer for a single trip, so also ask for the friend's own spot
+    if (friends.length === 1 && batch.length === 1) destinations.push(0)
 
-  const sources = friends.map((_, i) => i).join(';')
+    const response = await fetch(
+      `https://api.mapbox.com/directions-matrix/v1/mapbox/${mode}/` +
+        coordinates.map((coord) => coord.join(',')).join(';') +
+        `?sources=${sources.join(';')}&destinations=${destinations.join(';')}` +
+        `&annotations=duration&access_token=${mapboxgl.accessToken}`,
+    )
+    if (!response.ok) throw new Error('Matrix API request failed')
 
-  const destinations = batch
-    .map((_, i) => friends.length + i)
-    .join(';')
+    const { durations }: { durations: (number | null)[][] } = await response.json()
+    return durations
+  }
 
-  const url =
-    `https://api.mapbox.com/directions-matrix/v1/mapbox/${travelMode.value}/` +
-    coordinates.map(coord => coord.join(',')).join(';') +
-    `?sources=${sources}&destinations=${destinations}` +
-    `&annotations=duration&access_token=${mapboxgl.accessToken}`
+  async function rankPois(batch: Feature<Point>[]): Promise<RankedPOI[]> {
+    const friends = locations.value
+    const modes = friends.map((friend) => friend.travelMode)
+    const timesById = new Map<number, (number | null)[]>()
 
-  const response = await fetch(url)
-  if (!response.ok) throw new Error('Matrix API request failed')
-
-  const data = await response.json()
-
-  return batch.flatMap((poi, index) => {
-    const times = data.durations.map(
-      (row: (number | null)[]) => row[index]
+    // Mapbox takes one travel mode per request, so send one for each mode in use
+    await Promise.all(
+      [...new Set(modes)].map(async (mode) => {
+        const group = friends.filter((friend) => friend.travelMode === mode)
+        const durations = await fetchTimes(group, batch, mode)
+        group.forEach((friend, i) => timesById.set(friend.id, durations[i] ?? []))
+      }),
     )
 
-    // Ignore POIs that cannot be reached by everyone.
-    if (times.some((time: number | null) => time === null)) {
-      return []
-    }
+    return batch.flatMap((poi, index) => {
+      const times = friends.flatMap((friend) => timesById.get(friend.id)?.[index] ?? [])
 
-    return [{
-      poi,
-      times,
-      maxTime: Math.max(...times as number[])
-    }]
-  })
-}
+      // skip places that someone can't reach
+      if (times.length < friends.length) return []
 
+      return [{ poi, times, modes, maxTime: Math.max(...times) }]
+    })
+  }
 
   function initMap(container: HTMLDivElement) {
 
@@ -457,7 +459,7 @@ async function rankPois(batch: Feature<Point>[]) {
       .setLngLat([lng, lat])
       .addTo(map.value)
 
-    const location: Location = { id, name: `Friend ${id}`, address, lng, lat, marker, color: markerColor, travelbudget: 15 }
+    const location: Location = { id, name: `Friend ${id}`, address, lng, lat, marker, color: markerColor, travelbudget: 15, travelMode: 'driving' }
 
     locations.value = [...locations.value, location]
 
@@ -483,9 +485,9 @@ async function rankPois(batch: Feature<Point>[]) {
     )
   }
 
-  function setTravelMode(mode: TravelMode) {
-    travelMode.value = mode
-    locations.value.forEach((l) => FetchIsos(l.id))
+  function setTravelMode(id: number, mode: TravelMode) {
+    patchLocation(id, { travelMode: mode })
+    FetchIsos(id)
   }
 
   function removeLocation(id: number) {
@@ -511,5 +513,5 @@ async function rankPois(batch: Feature<Point>[]) {
     }
   }
 
-  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, renameLocation, updateBudget, extendEveryone, travelMode, setTravelMode, noSharedArea, isoError, focusPoi, highlightPoi, selectedPoiId, hasOverlap, category, setCategory, allPois, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
+  return { map, initMap, destroyMap, addLocation, removeLocation, drawLocations, locations, renameLocation, updateBudget, extendEveryone, setTravelMode, noSharedArea, isoError, focusPoi, highlightPoi, selectedPoiId, hasOverlap, category, setCategory, allPois, loadMorePois, rankedPois, isLoadingPois, poisError, hasMorePois }
 })
