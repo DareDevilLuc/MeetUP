@@ -5,7 +5,7 @@ import { useMapStore } from '@/stores/mapStore'
 import type { POIProperties } from '@/types/Location'
 import type { RankedPOI } from '@/types/RankedPOI'
 import { getCategory } from '@/utils/poi'
-import { modeLabels, toMinutes } from '@/utils/travel'
+import { modeIcons, modeLabels, toMinutes } from '@/utils/travel'
 
 const props = defineProps<{ item: RankedPOI }>()
 
@@ -22,13 +22,17 @@ const hours = poi.opening_hours?.replace('24/7', 'Open 24 hours').replace('Mo-Su
 
 // ---------- Travel times ----------
 
-const modeLabel = modeLabels[mapStore.travelMode]
+// only named in the title when everyone travels the same way
+const [firstMode] = props.item.modes
+const sharedMode = props.item.modes.every((mode) => mode === firstMode) ? firstMode : undefined
+const modeLabel = sharedMode ? modeLabels[sharedMode] : ''
 const longest = toMinutes(props.item.maxTime)
 
 const trips = computed(() =>
   props.item.times.map((time, i) => ({
     name: mapStore.locations[i]?.name,
     color: mapStore.locations[i]?.color,
+    mode: props.item.modes[i] ?? 'driving',
     minutes: toMinutes(time),
   })),
 )
@@ -45,9 +49,8 @@ const copied = ref(false)
 
 async function copyPlace() {
   const place = poi.name ?? 'this place'
-  await navigator.clipboard.writeText(
-    `Let's meet at ${place} (${longest} min at most for everyone, ${modeLabel}): ${mapUrl}`,
-  )
+  const trip = [`${longest} min at most for everyone`, modeLabel].filter(Boolean).join(', ')
+  await navigator.clipboard.writeText(`Let's meet at ${place} (${trip}): ${mapUrl}`)
   copied.value = true
   setTimeout(() => (copied.value = false), 2000)
 }
@@ -64,6 +67,14 @@ async function copyPlace() {
       <tbody>
         <tr v-for="(trip, i) in trips" :key="i">
           <th scope="row" :title="trip.name">{{ trip.name }}</th>
+          <td class="mode" :title="modeLabels[trip.mode]">
+            <component
+              :is="modeIcons[trip.mode]"
+              :size="15"
+              role="img"
+              :aria-label="modeLabels[trip.mode]"
+            />
+          </td>
           <td class="track">
             <span
               class="bar"
@@ -132,6 +143,15 @@ th {
 
 tr:first-child > * {
   padding-top: 10px;
+}
+
+.mode {
+  padding-right: 8px;
+  color: var(--muted);
+}
+
+.mode svg {
+  display: block;
 }
 
 .track {

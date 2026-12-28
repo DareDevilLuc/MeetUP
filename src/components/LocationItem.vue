@@ -3,7 +3,8 @@ import { ref, watch } from 'vue'
 import { MapPin, X } from '@lucide/vue'
 import { useMapStore } from '@/stores/mapStore'
 import type { Location } from '@/types/Location'
-import { modeLabels } from '@/utils/travel'
+import { modeLabels, modes } from '@/utils/travel'
+import SegmentedControl from './SegmentedControl.vue'
 
 const props = defineProps<{ location: Location }>()
 
@@ -40,22 +41,30 @@ watch(() => props.location.travelbudget, (value) => (minutes.value = value))
 
       <p class="address" :title="location.address">{{ location.address }}</p>
 
-      <div class="budget-row">
-        <v-slider
-          v-model="minutes"
-          :step="1"
-          :min="5"
-          :max="60"
-          color="#0f766e"
-          hide-details
-          :aria-label="`${location.name}'s longest trip in minutes`"
-          @end="mapStore.updateBudget(location.id, $event)"
-          @keyup="mapStore.updateBudget(location.id, minutes)"
+      <div class="trip-row">
+        <SegmentedControl
+          icons-only
+          :label="`${location.name}'s travel mode`"
+          :options="modes"
+          :model-value="location.travelMode"
+          @update:model-value="mapStore.setTravelMode(location.id, $event)"
         />
         <span class="minutes">
-          <strong>{{ Math.round(minutes) }} min</strong> {{ modeLabels[mapStore.travelMode] }}
+          <strong>{{ Math.round(minutes) }} min</strong> {{ modeLabels[location.travelMode] }}
         </span>
       </div>
+
+      <v-slider
+        v-model="minutes"
+        :step="1"
+        :min="5"
+        :max="60"
+        color="#0f766e"
+        hide-details
+        :aria-label="`${location.name}'s longest trip in minutes`"
+        @end="mapStore.updateBudget(location.id, $event)"
+        @keyup="mapStore.updateBudget(location.id, minutes)"
+      />
     </div>
   </div>
 </template>
@@ -129,16 +138,14 @@ watch(() => props.location.travelbudget, (value) => (minutes.value = value))
   white-space: nowrap;
 }
 
-.budget-row {
+.trip-row {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-top: 4px;
+  justify-content: space-between;
+  margin-top: 10px;
 }
 
 .minutes {
-  flex: 0 0 104px;
   font-size: 13px;
-  text-align: right;
 }
 </style>
